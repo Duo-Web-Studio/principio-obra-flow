@@ -57,7 +57,7 @@ export function ComprasBoard() {
                         </div>
                         <p className="text-sm font-medium">{p.etapa}</p>
                         <ul className="mt-2 space-y-0.5 text-xs text-muted-foreground">
-                          {p.itens.slice(0, 3).map((i) => <li key={i.nome}>{i.quantidade} {i.nome.toLowerCase()}</li>)}
+                          {p.itens.slice(0, 3).map((i) => <li key={i.nome}><span className="font-medium text-foreground">{i.quantidade}</span> {i.nome}</li>)}
                           {p.itens.length > 3 && <li>+{p.itens.length - 3} itens</li>}
                         </ul>
                         <div className="mt-3 flex items-center justify-between border-t border-line pt-2.5 text-xs">

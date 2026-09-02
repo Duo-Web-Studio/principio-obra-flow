@@ -87,7 +87,7 @@ export function GanttChart({ etapas, compact = false }: { etapas: Etapa[]; compa
                         aria-label={`${e.nome}: ${fmt(e.inicio)} a ${fmt(e.fim)}`}
                       >
                         {current && <span className="absolute inset-y-0 left-0 rounded-lg bg-primary" style={{ width: `${e.progresso}%` }} />}
-                        <span className={cn("relative z-10 px-2 text-[11px] font-semibold", done || current ? "text-primary-foreground mix-blend-difference" : "text-foreground/70")}>
+                        <span className={cn("absolute inset-y-0 flex items-center px-2 text-[11px] font-semibold", done ? "left-0 text-primary-foreground" : current ? "right-0 text-foreground" : "left-0 text-foreground/70")}>
                           {width > 9 ? `${e.progresso}%` : ""}
                         </span>
                       </motion.button>
