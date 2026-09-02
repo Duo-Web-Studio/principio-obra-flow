@@ -85,6 +85,12 @@ export function ComprasBoard() {
         </div>
       </div>
 
+      <div className="mt-3 flex items-center justify-center gap-1.5 sm:hidden">
+        {pedidoColunas.map((col, i) => (
+          <span key={col} className={cn("h-1.5 rounded-full transition-all", i === activeCol ? "w-5 bg-primary" : "w-1.5 bg-border")} />
+        ))}
+      </div>
+
       <Sheet open={!!current} onOpenChange={(o) => !o && setOpen(null)}>
         <SheetContent className="w-full overflow-y-auto sm:max-w-lg">
           {current && (
