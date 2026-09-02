@@ -35,7 +35,7 @@ function Page() {
     <div>
       <PageHeader
         title="Cronograma"
-        description="Residencial Aurora · Ago 2026 — Fev 2027. Passe o mouse sobre uma etapa para ver detalhes; clique para abrir."
+        description="Residencial Aurora · Ago 2026 — Fev 2027. Toque em uma etapa para ver detalhes e abrir."
         actions={
           <>
             <div className="flex rounded-xl border border-line bg-card p-1">
