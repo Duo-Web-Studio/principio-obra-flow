@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowRight, CalendarDays, Check, Sparkles, Truck } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { toast } from "sonner";
@@ -12,6 +12,16 @@ import { cn } from "@/lib/utils";
 export function ComprasBoard() {
   const { pedidos, highlightPedido, setHighlightPedido, aprovarPedido, movePedido } = useDemo();
   const [open, setOpen] = useState<Pedido | null>(null);
+  const trackRef = useRef<HTMLDivElement>(null);
+  const [activeCol, setActiveCol] = useState(0);
+
+  const onTrackScroll = () => {
+    const track = trackRef.current;
+    const first = track?.children[0]?.children[0] as HTMLElement | undefined;
+    if (!track || !first) return;
+    const step = first.offsetWidth + 16; // gap-4
+    setActiveCol(Math.min(pedidoColunas.length - 1, Math.round(track.scrollLeft / step)));
+  };
 
   useEffect(() => {
     if (!highlightPedido) return;
@@ -29,12 +39,12 @@ export function ComprasBoard() {
 
   return (
     <>
-      <div className="overflow-x-auto pb-2 scrollbar-thin">
-        <div className="grid min-w-[1100px] grid-cols-5 gap-4">
+      <div ref={trackRef} onScroll={onTrackScroll} className="snap-x snap-mandatory overflow-x-auto pb-2 scrollbar-thin">
+        <div className="flex gap-4 sm:grid sm:min-w-[1100px] sm:grid-cols-5">
           {pedidoColunas.map((col) => {
             const items = pedidos.filter((p) => p.status === col);
             return (
-              <div key={col} className="flex flex-col rounded-2xl bg-concrete/60 p-2.5">
+              <div key={col} className="flex w-[85%] shrink-0 snap-center flex-col rounded-2xl bg-concrete/60 p-2.5 sm:w-auto">
                 <div className="mb-2 flex items-center justify-between px-1.5 py-1">
                   <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{col}</p>
                   <span className="grid size-5 place-items-center rounded-md bg-card text-[11px] font-semibold">{items.length}</span>
@@ -73,6 +83,12 @@ export function ComprasBoard() {
             );
           })}
         </div>
+      </div>
+
+      <div className="mt-3 flex items-center justify-center gap-1.5 sm:hidden">
+        {pedidoColunas.map((col, i) => (
+          <span key={col} className={cn("h-1.5 rounded-full transition-all", i === activeCol ? "w-5 bg-primary" : "w-1.5 bg-border")} />
+        ))}
       </div>
 
       <Sheet open={!!current} onOpenChange={(o) => !o && setOpen(null)}>

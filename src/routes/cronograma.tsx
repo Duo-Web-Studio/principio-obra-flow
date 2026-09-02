@@ -35,7 +35,7 @@ function Page() {
     <div>
       <PageHeader
         title="Cronograma"
-        description="Residencial Aurora · Ago 2026 — Fev 2027. Passe o mouse sobre uma etapa para ver detalhes; clique para abrir."
+        description="Residencial Aurora · Ago 2026 — Fev 2027. Toque em uma etapa para ver detalhes e abrir."
         actions={
           <>
             <div className="flex rounded-xl border border-line bg-card p-1">
@@ -46,6 +46,7 @@ function Page() {
               ] as const).map(([v, label, Icon]) => (
                 <button
                   key={v}
+                  aria-label={label}
                   onClick={() => setView(v)}
                   className={cn("flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-medium text-muted-foreground transition-colors", view === v && "bg-graphite text-primary-foreground")}
                 >
@@ -53,8 +54,8 @@ function Page() {
                 </button>
               ))}
             </div>
-            <Button variant="outline" className="rounded-xl" onClick={() => toast.info("Modo de edição do cronograma", { description: "Arraste as barras para ajustar datas. (simulado na demo)" })}>
-              <Pencil /> Editar cronograma
+            <Button variant="outline" className="w-full rounded-xl sm:w-auto" onClick={() => toast.info("Modo de edição do cronograma", { description: "Arraste as barras para ajustar datas. (simulado na demo)" })}>
+              <Pencil /> <span className="sm:hidden">Editar</span><span className="hidden sm:inline">Editar cronograma</span>
             </Button>
           </>
         }
@@ -70,6 +71,7 @@ function Page() {
       {view === "gantt" && (
         <div className="surface overflow-hidden pt-4">
           <GanttChart etapas={etapas} />
+          <p className="px-4 pb-3 text-[11px] text-muted-foreground sm:hidden">Deslize para o lado para ver os próximos meses.</p>
         </div>
       )}
 
@@ -94,8 +96,8 @@ function Page() {
       )}
 
       {view === "lista" && (
-        <div className="surface overflow-hidden">
-          <table className="w-full text-sm">
+        <div className="surface overflow-x-auto scrollbar-thin">
+          <table className="w-full min-w-[760px] text-sm">
             <thead>
               <tr className="bg-concrete/70 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                 <th className="px-5 py-3">Etapa</th>
