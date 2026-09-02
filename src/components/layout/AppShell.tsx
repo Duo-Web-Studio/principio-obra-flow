@@ -1,0 +1,42 @@
+import type { ReactNode } from "react";
+import { useRouterState } from "@tanstack/react-router";
+import { AnimatePresence, motion } from "motion/react";
+import { TooltipProvider } from "@/components/ui/tooltip";
+import { Toaster } from "@/components/ui/sonner";
+import { DemoProvider } from "@/lib/demo-store";
+import { Sidebar, MobileNav } from "./Sidebar";
+import { Header } from "./Header";
+import { GlobalSearch } from "./GlobalSearch";
+
+export function AppShell({ children }: { children: ReactNode }) {
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  return (
+    <DemoProvider>
+      <TooltipProvider delayDuration={200}>
+        <div className="flex min-h-screen bg-background">
+          <Sidebar />
+          <div className="flex min-w-0 flex-1 flex-col">
+            <Header />
+            <main className="flex-1 px-4 pb-24 pt-6 md:px-8 md:pb-10">
+              <AnimatePresence mode="wait" initial={false}>
+                <motion.div
+                  key={pathname}
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -4 }}
+                  transition={{ duration: 0.2, ease: "easeOut" }}
+                  className="mx-auto w-full max-w-[1400px]"
+                >
+                  {children}
+                </motion.div>
+              </AnimatePresence>
+            </main>
+          </div>
+          <MobileNav />
+        </div>
+        <GlobalSearch />
+        <Toaster position="bottom-right" richColors closeButton />
+      </TooltipProvider>
+    </DemoProvider>
+  );
+}
