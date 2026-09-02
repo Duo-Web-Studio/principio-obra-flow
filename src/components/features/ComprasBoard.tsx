@@ -39,8 +39,8 @@ export function ComprasBoard() {
 
   return (
     <>
-      <div className="overflow-x-auto pb-2 scrollbar-thin">
-        <div ref={trackRef} onScroll={onTrackScroll} className="flex snap-x snap-mandatory gap-4 sm:grid sm:min-w-[1100px] sm:grid-cols-5">
+      <div ref={trackRef} onScroll={onTrackScroll} className="snap-x snap-mandatory overflow-x-auto pb-2 scrollbar-thin">
+        <div className="flex gap-4 sm:grid sm:min-w-[1100px] sm:grid-cols-5">
           {pedidoColunas.map((col) => {
             const items = pedidos.filter((p) => p.status === col);
             return (
