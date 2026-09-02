@@ -46,6 +46,7 @@ function Page() {
               ] as const).map(([v, label, Icon]) => (
                 <button
                   key={v}
+                  aria-label={label}
                   onClick={() => setView(v)}
                   className={cn("flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-medium text-muted-foreground transition-colors", view === v && "bg-graphite text-primary-foreground")}
                 >
