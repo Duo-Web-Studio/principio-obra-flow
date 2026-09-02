@@ -12,8 +12,10 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as ConfiguracoesRouteImport } from './routes/configuracoes'
 import { Route as CronogramaRouteImport } from './routes/cronograma'
+import { Route as EtapasRouteImport } from './routes/etapas'
 import { Route as RelatoriosRouteImport } from './routes/relatorios'
 import { Route as ObrasIndexRouteImport } from './routes/obras.index'
+import { Route as ObrasIdEtapasEtapaIdServicoIdRouteImport } from './routes/obras.$id_.etapas.$etapaId.$servicoId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -30,6 +32,11 @@ const CronogramaRoute = CronogramaRouteImport.update({
   path: '/cronograma',
   getParentRoute: () => rootRouteImport,
 } as any)
+const EtapasRoute = EtapasRouteImport.update({
+  id: '/etapas',
+  path: '/etapas',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const RelatoriosRoute = RelatoriosRouteImport.update({
   id: '/relatorios',
   path: '/relatorios',
@@ -40,49 +47,79 @@ const ObrasIndexRoute = ObrasIndexRouteImport.update({
   path: '/obras/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ObrasIdEtapasEtapaIdServicoIdRoute =
+  ObrasIdEtapasEtapaIdServicoIdRouteImport.update({
+    id: '/obras/$id_/etapas/$etapaId/$servicoId',
+    path: '/obras/$id/etapas/$etapaId/$servicoId',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/configuracoes': typeof ConfiguracoesRoute
   '/cronograma': typeof CronogramaRoute
+  '/etapas': typeof EtapasRoute
   '/relatorios': typeof RelatoriosRoute
   '/obras/': typeof ObrasIndexRoute
+  '/obras/$id/etapas/$etapaId/$servicoId': typeof ObrasIdEtapasEtapaIdServicoIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/configuracoes': typeof ConfiguracoesRoute
   '/cronograma': typeof CronogramaRoute
+  '/etapas': typeof EtapasRoute
   '/relatorios': typeof RelatoriosRoute
   '/obras': typeof ObrasIndexRoute
+  '/obras/$id/etapas/$etapaId/$servicoId': typeof ObrasIdEtapasEtapaIdServicoIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/configuracoes': typeof ConfiguracoesRoute
   '/cronograma': typeof CronogramaRoute
+  '/etapas': typeof EtapasRoute
   '/relatorios': typeof RelatoriosRoute
   '/obras/': typeof ObrasIndexRoute
+  '/obras/$id_/etapas/$etapaId/$servicoId': typeof ObrasIdEtapasEtapaIdServicoIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/configuracoes' | '/cronograma' | '/relatorios' | '/obras/'
+  fullPaths:
+    | '/'
+    | '/configuracoes'
+    | '/cronograma'
+    | '/etapas'
+    | '/relatorios'
+    | '/obras/'
+    | '/obras/$id/etapas/$etapaId/$servicoId'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/configuracoes' | '/cronograma' | '/relatorios' | '/obras'
+  to:
+    | '/'
+    | '/configuracoes'
+    | '/cronograma'
+    | '/etapas'
+    | '/relatorios'
+    | '/obras'
+    | '/obras/$id/etapas/$etapaId/$servicoId'
   id:
     | '__root__'
     | '/'
     | '/configuracoes'
     | '/cronograma'
+    | '/etapas'
     | '/relatorios'
     | '/obras/'
+    | '/obras/$id_/etapas/$etapaId/$servicoId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   ConfiguracoesRoute: typeof ConfiguracoesRoute
   CronogramaRoute: typeof CronogramaRoute
+  EtapasRoute: typeof EtapasRoute
   RelatoriosRoute: typeof RelatoriosRoute
   ObrasIndexRoute: typeof ObrasIndexRoute
+  ObrasIdEtapasEtapaIdServicoIdRoute: typeof ObrasIdEtapasEtapaIdServicoIdRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -108,6 +145,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CronogramaRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/etapas': {
+      id: '/etapas'
+      path: '/etapas'
+      fullPath: '/etapas'
+      preLoaderRoute: typeof EtapasRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/relatorios': {
       id: '/relatorios'
       path: '/relatorios'
@@ -122,6 +166,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ObrasIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/obras/$id_/etapas/$etapaId/$servicoId': {
+      id: '/obras/$id_/etapas/$etapaId/$servicoId'
+      path: '/obras/$id/etapas/$etapaId/$servicoId'
+      fullPath: '/obras/$id/etapas/$etapaId/$servicoId'
+      preLoaderRoute: typeof ObrasIdEtapasEtapaIdServicoIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -129,8 +180,10 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   ConfiguracoesRoute: ConfiguracoesRoute,
   CronogramaRoute: CronogramaRoute,
+  EtapasRoute: EtapasRoute,
   RelatoriosRoute: RelatoriosRoute,
   ObrasIndexRoute: ObrasIndexRoute,
+  ObrasIdEtapasEtapaIdServicoIdRoute: ObrasIdEtapasEtapaIdServicoIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
