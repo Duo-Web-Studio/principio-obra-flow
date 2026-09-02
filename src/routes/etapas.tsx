@@ -3,9 +3,8 @@ import { PageHeader } from "@/components/layout/PageHeader";
 import { StageList } from "@/components/features/StageList";
 
 export const Route = createFileRoute("/etapas")({
-  validateSearch: (search: Record<string, unknown>) => ({
-    etapa: typeof search.etapa === "string" ? search.etapa : undefined,
-  }),
+  validateSearch: (search: Record<string, unknown>): { etapa?: string } =>
+    typeof search["etapa"] === "string" ? { etapa: search["etapa"] } : {},
   head: () => ({
     meta: [
       { title: "Etapas e serviços — Princípio Gestão de Obras" },
@@ -22,7 +21,7 @@ function Page() {
   return (
     <div>
       <PageHeader title="Etapas e serviços" description="Residencial Aurora · A sequência de etapas alimenta o cronograma, os quantitativos e o planejamento de compras." />
-      <StageList key={etapa ?? "default"} initialOpen={etapa} />
+      <StageList key={etapa ?? "default"} {...(etapa ? { initialOpen: etapa } : {})} />
     </div>
   );
 }

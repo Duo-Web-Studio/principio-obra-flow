@@ -84,7 +84,7 @@ export function StageList({ initialOpen, obraId = "residencial-aurora" }: { init
             <Button
               className="rounded-xl"
               onClick={() => {
-                if (!form.nome) return toast.error("Informe o nome da etapa.");
+                if (!form.nome) { toast.error("Informe o nome da etapa."); return; }
                 if (editing) { updateEtapa(editing.id, form); toast.success("Etapa atualizada."); }
                 else { addEtapa(form.nome, form.responsavel || "A definir"); toast.success("Etapa adicionada."); }
                 setCreating(false); setEditing(null);
@@ -131,7 +131,7 @@ export function StageList({ initialOpen, obraId = "residencial-aurora" }: { init
           <DialogFooter>
             <Button variant="ghost" className="rounded-xl" onClick={() => setAddingServico(null)}>Cancelar</Button>
             <Button className="rounded-xl" onClick={() => {
-              if (!servForm.nome || !addingServico) return toast.error("Informe o nome do serviço.");
+              if (!servForm.nome || !addingServico) { toast.error("Informe o nome do serviço."); return; }
               addServico(addingServico.id, { ...servForm, inicio: servForm.inicio || "—", fim: servForm.fim || "—", quantidade: servForm.quantidade || "—", progresso: 0, status: "Não iniciado" });
               toast.success("Serviço adicionado.");
               setAddingServico(null);

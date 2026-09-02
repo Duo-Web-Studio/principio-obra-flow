@@ -32,10 +32,11 @@ export function Header() {
           <span className="font-display text-sm font-extrabold text-primary-foreground">P</span>
         </div>
         <h2 className="truncate font-display text-lg font-bold tracking-tight text-foreground">{title}</h2>
-        {segments.length > 1 && (
+        {segments[0] === "obras" && segments[1] && (
           <div className="hidden items-center gap-1 text-xs text-muted-foreground sm:flex">
             <ChevronRight className="size-3.5" />
-            <span className="truncate">{decodeURIComponent(segments.slice(1).join(" / ")).replace(/-/g, " ")}</span>
+            <span className="truncate">{segments[1] === "residencial-aurora" ? "Residencial Aurora" : segments[1] === "edificio-horizonte" ? "Edifício Horizonte" : segments[1] === "casa-vale-verde" ? "Casa Vale Verde" : "Obra"}</span>
+            {segments[2] === "etapas" && <><ChevronRight className="size-3.5" /><span>Etapa</span></>}
           </div>
         )}
       </div>
