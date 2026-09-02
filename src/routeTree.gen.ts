@@ -15,6 +15,7 @@ import { Route as CronogramaRouteImport } from './routes/cronograma'
 import { Route as EtapasRouteImport } from './routes/etapas'
 import { Route as RelatoriosRouteImport } from './routes/relatorios'
 import { Route as ObrasIndexRouteImport } from './routes/obras.index'
+import { Route as ObrasIdRouteImport } from './routes/obras.$id'
 import { Route as ObrasIdEtapasEtapaIdServicoIdRouteImport } from './routes/obras.$id_.etapas.$etapaId.$servicoId'
 
 const IndexRoute = IndexRouteImport.update({
@@ -47,6 +48,11 @@ const ObrasIndexRoute = ObrasIndexRouteImport.update({
   path: '/obras/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ObrasIdRoute = ObrasIdRouteImport.update({
+  id: '/obras/$id',
+  path: '/obras/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ObrasIdEtapasEtapaIdServicoIdRoute =
   ObrasIdEtapasEtapaIdServicoIdRouteImport.update({
     id: '/obras/$id_/etapas/$etapaId/$servicoId',
@@ -60,6 +66,7 @@ export interface FileRoutesByFullPath {
   '/cronograma': typeof CronogramaRoute
   '/etapas': typeof EtapasRoute
   '/relatorios': typeof RelatoriosRoute
+  '/obras/$id': typeof ObrasIdRoute
   '/obras/': typeof ObrasIndexRoute
   '/obras/$id/etapas/$etapaId/$servicoId': typeof ObrasIdEtapasEtapaIdServicoIdRoute
 }
@@ -69,6 +76,7 @@ export interface FileRoutesByTo {
   '/cronograma': typeof CronogramaRoute
   '/etapas': typeof EtapasRoute
   '/relatorios': typeof RelatoriosRoute
+  '/obras/$id': typeof ObrasIdRoute
   '/obras': typeof ObrasIndexRoute
   '/obras/$id/etapas/$etapaId/$servicoId': typeof ObrasIdEtapasEtapaIdServicoIdRoute
 }
@@ -79,6 +87,7 @@ export interface FileRoutesById {
   '/cronograma': typeof CronogramaRoute
   '/etapas': typeof EtapasRoute
   '/relatorios': typeof RelatoriosRoute
+  '/obras/$id': typeof ObrasIdRoute
   '/obras/': typeof ObrasIndexRoute
   '/obras/$id_/etapas/$etapaId/$servicoId': typeof ObrasIdEtapasEtapaIdServicoIdRoute
 }
@@ -90,6 +99,7 @@ export interface FileRouteTypes {
     | '/cronograma'
     | '/etapas'
     | '/relatorios'
+    | '/obras/$id'
     | '/obras/'
     | '/obras/$id/etapas/$etapaId/$servicoId'
   fileRoutesByTo: FileRoutesByTo
@@ -99,6 +109,7 @@ export interface FileRouteTypes {
     | '/cronograma'
     | '/etapas'
     | '/relatorios'
+    | '/obras/$id'
     | '/obras'
     | '/obras/$id/etapas/$etapaId/$servicoId'
   id:
@@ -108,6 +119,7 @@ export interface FileRouteTypes {
     | '/cronograma'
     | '/etapas'
     | '/relatorios'
+    | '/obras/$id'
     | '/obras/'
     | '/obras/$id_/etapas/$etapaId/$servicoId'
   fileRoutesById: FileRoutesById
@@ -118,6 +130,7 @@ export interface RootRouteChildren {
   CronogramaRoute: typeof CronogramaRoute
   EtapasRoute: typeof EtapasRoute
   RelatoriosRoute: typeof RelatoriosRoute
+  ObrasIdRoute: typeof ObrasIdRoute
   ObrasIndexRoute: typeof ObrasIndexRoute
   ObrasIdEtapasEtapaIdServicoIdRoute: typeof ObrasIdEtapasEtapaIdServicoIdRoute
 }
@@ -166,6 +179,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ObrasIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/obras/$id': {
+      id: '/obras/$id'
+      path: '/obras/$id'
+      fullPath: '/obras/$id'
+      preLoaderRoute: typeof ObrasIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/obras/$id_/etapas/$etapaId/$servicoId': {
       id: '/obras/$id_/etapas/$etapaId/$servicoId'
       path: '/obras/$id/etapas/$etapaId/$servicoId'
@@ -182,6 +202,7 @@ const rootRouteChildren: RootRouteChildren = {
   CronogramaRoute: CronogramaRoute,
   EtapasRoute: EtapasRoute,
   RelatoriosRoute: RelatoriosRoute,
+  ObrasIdRoute: ObrasIdRoute,
   ObrasIndexRoute: ObrasIndexRoute,
   ObrasIdEtapasEtapaIdServicoIdRoute: ObrasIdEtapasEtapaIdServicoIdRoute,
 }
