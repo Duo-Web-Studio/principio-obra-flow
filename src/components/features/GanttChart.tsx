@@ -24,9 +24,9 @@ export function GanttChart({ etapas, compact = false }: { etapas: Etapa[]; compa
 
   return (
     <div className="overflow-x-auto scrollbar-thin">
-      <div className={cn("min-w-[820px]", compact && "min-w-[640px]")}>
+      <div className={cn(compact ? "min-w-[640px]" : "min-w-[560px] sm:min-w-[820px]")}>
         {/* header */}
-        <div className={cn("grid border-b border-line", compact ? "grid-cols-[200px_1fr]" : "grid-cols-[300px_1fr]")}>
+        <div className={cn("grid border-b border-line", compact ? "grid-cols-[200px_1fr]" : "grid-cols-[150px_1fr] sm:grid-cols-[300px_1fr]")}>
           <div className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Etapa</div>
           <div className="relative grid grid-cols-7">
             {MESES.map((m) => (
@@ -46,7 +46,7 @@ export function GanttChart({ etapas, compact = false }: { etapas: Etapa[]; compa
             return (
               <div
                 key={e.id}
-                className={cn("grid items-center border-b border-line transition-colors hover:bg-concrete/40", compact ? "grid-cols-[200px_1fr]" : "grid-cols-[300px_1fr]")}
+                className={cn("grid items-center border-b border-line transition-colors hover:bg-concrete/40", compact ? "grid-cols-[200px_1fr]" : "grid-cols-[150px_1fr] sm:grid-cols-[300px_1fr]")}
               >
                 <button
                   onClick={() => navigate({ to: "/etapas", search: { etapa: e.id } })}
@@ -55,10 +55,10 @@ export function GanttChart({ etapas, compact = false }: { etapas: Etapa[]; compa
                   <span className="kpi w-6 text-base text-muted-foreground">{String(e.numero).padStart(2, "0")}</span>
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-medium">{e.nome}</p>
-                    {!compact && <p className="truncate text-xs text-muted-foreground">{e.responsavel}</p>}
+                    {!compact && <p className="hidden truncate text-xs text-muted-foreground sm:block">{e.responsavel}</p>}
                   </div>
                   {!compact && (
-                    <div className="w-20">
+                    <div className="hidden w-20 sm:block">
                       <ProgressBar value={e.progresso} size="sm" tone={done ? "neutral" : "primary"} />
                       <p className="mt-1 text-right text-[11px] tabular-nums text-muted-foreground">{e.progresso}%</p>
                     </div>
@@ -106,8 +106,8 @@ export function GanttChart({ etapas, compact = false }: { etapas: Etapa[]; compa
 
           {/* HOJE */}
           <div
-            className="pointer-events-none absolute inset-y-0 z-10"
-            style={{ left: `calc(${compact ? "200px" : "300px"} + (100% - ${compact ? "200px" : "300px"}) * ${todayPct / 100})` }}
+            className={cn("pointer-events-none absolute inset-y-0 z-10", compact ? "[--lw:200px]" : "[--lw:150px] sm:[--lw:300px]")}
+            style={{ left: `calc(var(--lw) + (100% - var(--lw)) * ${todayPct / 100})` }}
           >
             <div className="h-full w-px bg-primary" />
             <span className="absolute -top-0 left-1/2 -translate-x-1/2 -translate-y-full rounded-md bg-primary px-1.5 py-0.5 text-[10px] font-bold tracking-wider text-primary-foreground">HOJE</span>
