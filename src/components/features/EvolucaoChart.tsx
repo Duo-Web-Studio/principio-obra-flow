@@ -17,7 +17,7 @@ export function EvolucaoChart() {
         <Tooltip
           cursor={{ stroke: "var(--border)" }}
           contentStyle={{ borderRadius: 12, border: "1px solid var(--line)", boxShadow: "var(--shadow-card-hover)", fontSize: 12 }}
-          formatter={(v: number | null, name: string) => [v === null ? "—" : `${v}%`, name === "executado" ? "Executado" : "Previsto"]}
+          formatter={(v, name) => [v === null || v === undefined ? "—" : `${v}%`, name === "executado" ? "Executado" : "Previsto"]}
         />
         <Line type="monotone" dataKey="previsto" stroke="var(--muted-foreground)" strokeWidth={1.5} strokeDasharray="4 4" dot={false} isAnimationActive />
         <Area type="monotone" dataKey="executado" stroke="var(--primary)" strokeWidth={2.5} fill="url(#evoFill)" dot={{ r: 4, fill: "var(--primary)", strokeWidth: 2, stroke: "var(--card)" }} activeDot={{ r: 5 }} connectNulls={false} />
