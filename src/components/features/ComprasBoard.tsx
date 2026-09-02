@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowRight, CalendarDays, Check, Sparkles, Truck } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { toast } from "sonner";
@@ -12,6 +12,16 @@ import { cn } from "@/lib/utils";
 export function ComprasBoard() {
   const { pedidos, highlightPedido, setHighlightPedido, aprovarPedido, movePedido } = useDemo();
   const [open, setOpen] = useState<Pedido | null>(null);
+  const trackRef = useRef<HTMLDivElement>(null);
+  const [activeCol, setActiveCol] = useState(0);
+
+  const onTrackScroll = () => {
+    const track = trackRef.current;
+    const first = track?.children[0] as HTMLElement | undefined;
+    if (!track || !first) return;
+    const step = first.offsetWidth + 16; // gap-4
+    setActiveCol(Math.min(pedidoColunas.length - 1, Math.round(track.scrollLeft / step)));
+  };
 
   useEffect(() => {
     if (!highlightPedido) return;
