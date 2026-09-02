@@ -53,8 +53,8 @@ function Page() {
                 </button>
               ))}
             </div>
-            <Button variant="outline" className="rounded-xl" onClick={() => toast.info("Modo de edição do cronograma", { description: "Arraste as barras para ajustar datas. (simulado na demo)" })}>
-              <Pencil /> Editar cronograma
+            <Button variant="outline" className="w-full rounded-xl sm:w-auto" onClick={() => toast.info("Modo de edição do cronograma", { description: "Arraste as barras para ajustar datas. (simulado na demo)" })}>
+              <Pencil /> <span className="sm:hidden">Editar</span><span className="hidden sm:inline">Editar cronograma</span>
             </Button>
           </>
         }
