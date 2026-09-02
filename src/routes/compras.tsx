@@ -23,7 +23,7 @@ function Page() {
       <PageHeader
         title="Planejamento de compras"
         description="Residencial Aurora · Solicitações geradas a partir das necessidades das etapas. Clique em um pedido para ver cotações."
-        actions={<Button variant="outline" className="rounded-xl" onClick={() => toast.info("Nova solicitação", { description: "Na demo, as solicitações são geradas a partir das etapas." })}><Plus /> Nova solicitação</Button>}
+        actions={<Button variant="outline" className="w-full rounded-xl sm:w-auto" onClick={() => toast.info("Nova solicitação", { description: "Na demo, as solicitações são geradas a partir das etapas." })}><Plus /> Nova solicitação</Button>}
       />
       <ComprasBoard />
     </div>

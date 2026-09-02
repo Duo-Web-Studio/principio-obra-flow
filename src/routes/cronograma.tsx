@@ -70,6 +70,7 @@ function Page() {
       {view === "gantt" && (
         <div className="surface overflow-hidden pt-4">
           <GanttChart etapas={etapas} />
+          <p className="px-4 pb-3 text-[11px] text-muted-foreground sm:hidden">Deslize para o lado para ver os próximos meses.</p>
         </div>
       )}
 
@@ -94,8 +95,8 @@ function Page() {
       )}
 
       {view === "lista" && (
-        <div className="surface overflow-hidden">
-          <table className="w-full text-sm">
+        <div className="surface overflow-x-auto scrollbar-thin">
+          <table className="w-full min-w-[760px] text-sm">
             <thead>
               <tr className="bg-concrete/70 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                 <th className="px-5 py-3">Etapa</th>
