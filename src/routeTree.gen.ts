@@ -10,9 +10,12 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AcompanhamentoRouteImport } from './routes/acompanhamento'
+import { Route as ComprasRouteImport } from './routes/compras'
 import { Route as ConfiguracoesRouteImport } from './routes/configuracoes'
 import { Route as CronogramaRouteImport } from './routes/cronograma'
 import { Route as EtapasRouteImport } from './routes/etapas'
+import { Route as MateriaisRouteImport } from './routes/materiais'
 import { Route as RelatoriosRouteImport } from './routes/relatorios'
 import { Route as ObrasIndexRouteImport } from './routes/obras.index'
 import { Route as ObrasIdRouteImport } from './routes/obras.$id'
@@ -21,6 +24,16 @@ import { Route as ObrasIdEtapasEtapaIdServicoIdRouteImport } from './routes/obra
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AcompanhamentoRoute = AcompanhamentoRouteImport.update({
+  id: '/acompanhamento',
+  path: '/acompanhamento',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ComprasRoute = ComprasRouteImport.update({
+  id: '/compras',
+  path: '/compras',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ConfiguracoesRoute = ConfiguracoesRouteImport.update({
@@ -36,6 +49,11 @@ const CronogramaRoute = CronogramaRouteImport.update({
 const EtapasRoute = EtapasRouteImport.update({
   id: '/etapas',
   path: '/etapas',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MateriaisRoute = MateriaisRouteImport.update({
+  id: '/materiais',
+  path: '/materiais',
   getParentRoute: () => rootRouteImport,
 } as any)
 const RelatoriosRoute = RelatoriosRouteImport.update({
@@ -62,9 +80,12 @@ const ObrasIdEtapasEtapaIdServicoIdRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/acompanhamento': typeof AcompanhamentoRoute
+  '/compras': typeof ComprasRoute
   '/configuracoes': typeof ConfiguracoesRoute
   '/cronograma': typeof CronogramaRoute
   '/etapas': typeof EtapasRoute
+  '/materiais': typeof MateriaisRoute
   '/relatorios': typeof RelatoriosRoute
   '/obras/$id': typeof ObrasIdRoute
   '/obras/': typeof ObrasIndexRoute
@@ -72,9 +93,12 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/acompanhamento': typeof AcompanhamentoRoute
+  '/compras': typeof ComprasRoute
   '/configuracoes': typeof ConfiguracoesRoute
   '/cronograma': typeof CronogramaRoute
   '/etapas': typeof EtapasRoute
+  '/materiais': typeof MateriaisRoute
   '/relatorios': typeof RelatoriosRoute
   '/obras/$id': typeof ObrasIdRoute
   '/obras': typeof ObrasIndexRoute
@@ -83,9 +107,12 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/acompanhamento': typeof AcompanhamentoRoute
+  '/compras': typeof ComprasRoute
   '/configuracoes': typeof ConfiguracoesRoute
   '/cronograma': typeof CronogramaRoute
   '/etapas': typeof EtapasRoute
+  '/materiais': typeof MateriaisRoute
   '/relatorios': typeof RelatoriosRoute
   '/obras/$id': typeof ObrasIdRoute
   '/obras/': typeof ObrasIndexRoute
@@ -95,9 +122,12 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/acompanhamento'
+    | '/compras'
     | '/configuracoes'
     | '/cronograma'
     | '/etapas'
+    | '/materiais'
     | '/relatorios'
     | '/obras/$id'
     | '/obras/'
@@ -105,9 +135,12 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/acompanhamento'
+    | '/compras'
     | '/configuracoes'
     | '/cronograma'
     | '/etapas'
+    | '/materiais'
     | '/relatorios'
     | '/obras/$id'
     | '/obras'
@@ -115,9 +148,12 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/acompanhamento'
+    | '/compras'
     | '/configuracoes'
     | '/cronograma'
     | '/etapas'
+    | '/materiais'
     | '/relatorios'
     | '/obras/$id'
     | '/obras/'
@@ -126,9 +162,12 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AcompanhamentoRoute: typeof AcompanhamentoRoute
+  ComprasRoute: typeof ComprasRoute
   ConfiguracoesRoute: typeof ConfiguracoesRoute
   CronogramaRoute: typeof CronogramaRoute
   EtapasRoute: typeof EtapasRoute
+  MateriaisRoute: typeof MateriaisRoute
   RelatoriosRoute: typeof RelatoriosRoute
   ObrasIdRoute: typeof ObrasIdRoute
   ObrasIndexRoute: typeof ObrasIndexRoute
@@ -142,6 +181,20 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/acompanhamento': {
+      id: '/acompanhamento'
+      path: '/acompanhamento'
+      fullPath: '/acompanhamento'
+      preLoaderRoute: typeof AcompanhamentoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/compras': {
+      id: '/compras'
+      path: '/compras'
+      fullPath: '/compras'
+      preLoaderRoute: typeof ComprasRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/configuracoes': {
@@ -163,6 +216,13 @@ declare module '@tanstack/react-router' {
       path: '/etapas'
       fullPath: '/etapas'
       preLoaderRoute: typeof EtapasRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/materiais': {
+      id: '/materiais'
+      path: '/materiais'
+      fullPath: '/materiais'
+      preLoaderRoute: typeof MateriaisRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/relatorios': {
@@ -198,9 +258,12 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AcompanhamentoRoute: AcompanhamentoRoute,
+  ComprasRoute: ComprasRoute,
   ConfiguracoesRoute: ConfiguracoesRoute,
   CronogramaRoute: CronogramaRoute,
   EtapasRoute: EtapasRoute,
+  MateriaisRoute: MateriaisRoute,
   RelatoriosRoute: RelatoriosRoute,
   ObrasIdRoute: ObrasIdRoute,
   ObrasIndexRoute: ObrasIndexRoute,
