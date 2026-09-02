@@ -40,11 +40,11 @@ export function ComprasBoard() {
   return (
     <>
       <div className="overflow-x-auto pb-2 scrollbar-thin">
-        <div className="grid min-w-[1100px] grid-cols-5 gap-4">
+        <div ref={trackRef} onScroll={onTrackScroll} className="flex snap-x snap-mandatory gap-4 sm:grid sm:min-w-[1100px] sm:grid-cols-5">
           {pedidoColunas.map((col) => {
             const items = pedidos.filter((p) => p.status === col);
             return (
-              <div key={col} className="flex flex-col rounded-2xl bg-concrete/60 p-2.5">
+              <div key={col} className="flex w-[85%] shrink-0 snap-center flex-col rounded-2xl bg-concrete/60 p-2.5 sm:w-auto">
                 <div className="mb-2 flex items-center justify-between px-1.5 py-1">
                   <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{col}</p>
                   <span className="grid size-5 place-items-center rounded-md bg-card text-[11px] font-semibold">{items.length}</span>
