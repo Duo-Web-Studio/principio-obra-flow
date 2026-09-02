@@ -17,7 +17,7 @@ export function ComprasBoard() {
 
   const onTrackScroll = () => {
     const track = trackRef.current;
-    const first = track?.children[0] as HTMLElement | undefined;
+    const first = track?.children[0]?.children[0] as HTMLElement | undefined;
     if (!track || !first) return;
     const step = first.offsetWidth + 16; // gap-4
     setActiveCol(Math.min(pedidoColunas.length - 1, Math.round(track.scrollLeft / step)));
