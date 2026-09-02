@@ -14,10 +14,14 @@ import { useDemo } from "@/lib/demo-store";
 import { etapas as etapasSeed, materiaisAlvenaria2, obras as obrasSeed } from "@/data/mock";
 import { cn } from "@/lib/utils";
 
+type Tab = "resumo" | "materiais" | "execucao";
+const TABS: Tab[] = ["resumo", "materiais", "execucao"];
+
 export const Route = createFileRoute("/obras/$id_/etapas/$etapaId/$servicoId")({
-  validateSearch: (search: Record<string, unknown>) => ({
-    tab: (["resumo", "materiais", "execucao"] as const).includes(search.tab as "resumo") ? (search.tab as "resumo" | "materiais" | "execucao") : undefined,
-  }),
+  validateSearch: (search: Record<string, unknown>): { tab?: Tab } => {
+    const t = search["tab"];
+    return typeof t === "string" && TABS.includes(t as Tab) ? { tab: t as Tab } : {};
+  },
   loader: ({ params }) => {
     const etapa = etapasSeed.find((e) => e.id === params.etapaId);
     const servico = etapa?.servicos.find((s) => s.id === params.servicoId);
