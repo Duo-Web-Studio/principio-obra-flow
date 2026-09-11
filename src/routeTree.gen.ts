@@ -17,6 +17,9 @@ import { Route as CronogramaRouteImport } from './routes/cronograma'
 import { Route as EtapasRouteImport } from './routes/etapas'
 import { Route as MateriaisRouteImport } from './routes/materiais'
 import { Route as RelatoriosRouteImport } from './routes/relatorios'
+import { Route as AnaliseIaIndexRouteImport } from './routes/analise-ia.index'
+import { Route as AnaliseIaAnaliseIdRouteImport } from './routes/analise-ia.$analiseId'
+import { Route as AnaliseIaNovaRouteImport } from './routes/analise-ia.nova'
 import { Route as ObrasIndexRouteImport } from './routes/obras.index'
 import { Route as ObrasIdRouteImport } from './routes/obras.$id'
 import { Route as ObrasIdEtapasEtapaIdServicoIdRouteImport } from './routes/obras.$id_.etapas.$etapaId.$servicoId'
@@ -61,6 +64,21 @@ const RelatoriosRoute = RelatoriosRouteImport.update({
   path: '/relatorios',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AnaliseIaIndexRoute = AnaliseIaIndexRouteImport.update({
+  id: '/analise-ia/',
+  path: '/analise-ia/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AnaliseIaAnaliseIdRoute = AnaliseIaAnaliseIdRouteImport.update({
+  id: '/analise-ia/$analiseId',
+  path: '/analise-ia/$analiseId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AnaliseIaNovaRoute = AnaliseIaNovaRouteImport.update({
+  id: '/analise-ia/nova',
+  path: '/analise-ia/nova',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ObrasIndexRoute = ObrasIndexRouteImport.update({
   id: '/obras/',
   path: '/obras/',
@@ -87,7 +105,10 @@ export interface FileRoutesByFullPath {
   '/etapas': typeof EtapasRoute
   '/materiais': typeof MateriaisRoute
   '/relatorios': typeof RelatoriosRoute
+  '/analise-ia/$analiseId': typeof AnaliseIaAnaliseIdRoute
+  '/analise-ia/nova': typeof AnaliseIaNovaRoute
   '/obras/$id': typeof ObrasIdRoute
+  '/analise-ia/': typeof AnaliseIaIndexRoute
   '/obras/': typeof ObrasIndexRoute
   '/obras/$id/etapas/$etapaId/$servicoId': typeof ObrasIdEtapasEtapaIdServicoIdRoute
 }
@@ -100,7 +121,10 @@ export interface FileRoutesByTo {
   '/etapas': typeof EtapasRoute
   '/materiais': typeof MateriaisRoute
   '/relatorios': typeof RelatoriosRoute
+  '/analise-ia/$analiseId': typeof AnaliseIaAnaliseIdRoute
+  '/analise-ia/nova': typeof AnaliseIaNovaRoute
   '/obras/$id': typeof ObrasIdRoute
+  '/analise-ia': typeof AnaliseIaIndexRoute
   '/obras': typeof ObrasIndexRoute
   '/obras/$id/etapas/$etapaId/$servicoId': typeof ObrasIdEtapasEtapaIdServicoIdRoute
 }
@@ -114,7 +138,10 @@ export interface FileRoutesById {
   '/etapas': typeof EtapasRoute
   '/materiais': typeof MateriaisRoute
   '/relatorios': typeof RelatoriosRoute
+  '/analise-ia/$analiseId': typeof AnaliseIaAnaliseIdRoute
+  '/analise-ia/nova': typeof AnaliseIaNovaRoute
   '/obras/$id': typeof ObrasIdRoute
+  '/analise-ia/': typeof AnaliseIaIndexRoute
   '/obras/': typeof ObrasIndexRoute
   '/obras/$id_/etapas/$etapaId/$servicoId': typeof ObrasIdEtapasEtapaIdServicoIdRoute
 }
@@ -129,7 +156,10 @@ export interface FileRouteTypes {
     | '/etapas'
     | '/materiais'
     | '/relatorios'
+    | '/analise-ia/$analiseId'
+    | '/analise-ia/nova'
     | '/obras/$id'
+    | '/analise-ia/'
     | '/obras/'
     | '/obras/$id/etapas/$etapaId/$servicoId'
   fileRoutesByTo: FileRoutesByTo
@@ -142,7 +172,10 @@ export interface FileRouteTypes {
     | '/etapas'
     | '/materiais'
     | '/relatorios'
+    | '/analise-ia/$analiseId'
+    | '/analise-ia/nova'
     | '/obras/$id'
+    | '/analise-ia'
     | '/obras'
     | '/obras/$id/etapas/$etapaId/$servicoId'
   id:
@@ -155,7 +188,10 @@ export interface FileRouteTypes {
     | '/etapas'
     | '/materiais'
     | '/relatorios'
+    | '/analise-ia/$analiseId'
+    | '/analise-ia/nova'
     | '/obras/$id'
+    | '/analise-ia/'
     | '/obras/'
     | '/obras/$id_/etapas/$etapaId/$servicoId'
   fileRoutesById: FileRoutesById
@@ -169,7 +205,10 @@ export interface RootRouteChildren {
   EtapasRoute: typeof EtapasRoute
   MateriaisRoute: typeof MateriaisRoute
   RelatoriosRoute: typeof RelatoriosRoute
+  AnaliseIaAnaliseIdRoute: typeof AnaliseIaAnaliseIdRoute
+  AnaliseIaNovaRoute: typeof AnaliseIaNovaRoute
   ObrasIdRoute: typeof ObrasIdRoute
+  AnaliseIaIndexRoute: typeof AnaliseIaIndexRoute
   ObrasIndexRoute: typeof ObrasIndexRoute
   ObrasIdEtapasEtapaIdServicoIdRoute: typeof ObrasIdEtapasEtapaIdServicoIdRoute
 }
@@ -232,6 +271,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof RelatoriosRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/analise-ia/': {
+      id: '/analise-ia/'
+      path: '/analise-ia'
+      fullPath: '/analise-ia/'
+      preLoaderRoute: typeof AnaliseIaIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/analise-ia/$analiseId': {
+      id: '/analise-ia/$analiseId'
+      path: '/analise-ia/$analiseId'
+      fullPath: '/analise-ia/$analiseId'
+      preLoaderRoute: typeof AnaliseIaAnaliseIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/analise-ia/nova': {
+      id: '/analise-ia/nova'
+      path: '/analise-ia/nova'
+      fullPath: '/analise-ia/nova'
+      preLoaderRoute: typeof AnaliseIaNovaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/obras/': {
       id: '/obras/'
       path: '/obras'
@@ -265,7 +325,10 @@ const rootRouteChildren: RootRouteChildren = {
   EtapasRoute: EtapasRoute,
   MateriaisRoute: MateriaisRoute,
   RelatoriosRoute: RelatoriosRoute,
+  AnaliseIaAnaliseIdRoute: AnaliseIaAnaliseIdRoute,
+  AnaliseIaNovaRoute: AnaliseIaNovaRoute,
   ObrasIdRoute: ObrasIdRoute,
+  AnaliseIaIndexRoute: AnaliseIaIndexRoute,
   ObrasIndexRoute: ObrasIndexRoute,
   ObrasIdEtapasEtapaIdServicoIdRoute: ObrasIdEtapasEtapaIdServicoIdRoute,
 }

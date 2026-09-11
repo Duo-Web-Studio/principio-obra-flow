@@ -1,5 +1,6 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import {
+  BrainCircuit,
   Building2,
   CalendarRange,
   ChevronsLeft,
@@ -26,6 +27,7 @@ const nav = [
   { to: "/materiais", label: "Materiais", icon: Package },
   { to: "/compras", label: "Compras", icon: ShoppingCart },
   { to: "/acompanhamento", label: "Acompanhamento", icon: Activity },
+  { to: "/analise-ia", label: "Análise de Projetos IA", icon: BrainCircuit },
   { to: "/relatorios", label: "Relatórios", icon: FileBarChart2 },
 ] as const;
 
@@ -119,7 +121,7 @@ export function Sidebar() {
 
 export function MobileNav() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
-  const items = [nav[0], nav[2], nav[4], nav[6], nav[5]];
+  const items = [nav[0], nav[2], nav[4], nav[5], nav[7]];
   return (
     <nav className="fixed inset-x-0 bottom-0 z-40 flex h-16 items-center justify-around border-t border-line bg-card/95 backdrop-blur md:hidden">
       {items.map((item) => {
