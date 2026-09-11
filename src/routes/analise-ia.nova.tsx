@@ -11,7 +11,7 @@ import { DocumentClassifier } from "@/components/analise/DocumentClassifier";
 import { AnalysisProgress } from "@/components/analise/AnalysisProgress";
 import { analysisService, type DraftDocument } from "@/lib/analysis-service";
 import { obraDemo } from "@/data/analise-mock";
-import { obras } from "@/data/mock";
+import { useDemo } from "@/lib/demo-store";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/analise-ia/nova")({
@@ -32,6 +32,7 @@ const PASSOS = ["Obra", "Projetos", "Análise"];
 
 function Page() {
   const navigate = useNavigate();
+  const { obras } = useDemo();
   const [passo, setPasso] = useState(0);
   const [obraId, setObraId] = useState(obraDemo.id);
   const [docs, setDocs] = useState<DraftDocument[]>([]);
