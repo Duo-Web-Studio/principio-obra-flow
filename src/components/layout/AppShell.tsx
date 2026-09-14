@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Toaster } from "@/components/ui/sonner";
 import { DemoProvider } from "@/lib/demo-store";
+import { ComprasProvider } from "@/lib/compras-store";
 import { Sidebar, MobileNav } from "./Sidebar";
 import { Header } from "./Header";
 import { GlobalSearch } from "./GlobalSearch";
