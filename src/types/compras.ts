@@ -116,16 +116,16 @@ export interface PurchaseItem {
   unitPrice: number;
   totalPrice: number;
   /** Reservado para o cruzamento futuro com a Análise Inteligente de Projetos. */
-  plannedQuantity?: number;
+  plannedQuantity?: number | undefined;
 }
 
 export interface PurchaseDocument {
   id: string;
-  purchaseId?: string;
-  invoiceId?: string;
+  purchaseId?: string | undefined;
+  invoiceId?: string | undefined;
   type: PurchaseDocumentType;
   name: string;
-  fileUrl?: string;
+  fileUrl?: string | undefined;
   size: string;
   uploadedBy: string;
   uploadedAt: string;
@@ -133,7 +133,7 @@ export interface PurchaseDocument {
 
 export interface Invoice {
   id: string;
-  purchaseId?: string;
+  purchaseId?: string | undefined;
   projectId: string;
   sectorId: string;
   categoryId: string;
@@ -141,7 +141,7 @@ export interface Invoice {
   invoiceNumber: string;
   issueDate: string;
   value: number;
-  fileUrl?: string;
+  fileUrl?: string | undefined;
   fileName: string;
   status: DocumentStatus;
 }
@@ -169,13 +169,13 @@ export interface Purchase {
   otherCosts: number;
   paymentMethod: PaymentMethod;
   status: PurchaseStatus;
-  invoiceNumber?: string;
-  orderNumber?: string;
-  costCenterId?: string;
+  invoiceNumber?: string | undefined;
+  orderNumber?: string | undefined;
+  costCenterId?: string | undefined;
   /** Etapa do cronograma relacionada (opcional). */
-  etapaId?: string;
-  etapaNome?: string;
-  notes?: string;
+  etapaId?: string | undefined;
+  etapaNome?: string | undefined;
+  notes?: string | undefined;
   createdBy: string;
   createdAt: string;
 }
@@ -191,9 +191,9 @@ export type PendencyType =
 export interface Pendency {
   id: string;
   type: PendencyType;
-  projectId?: string;
-  purchaseId?: string;
-  invoiceId?: string;
+  projectId?: string | undefined;
+  purchaseId?: string | undefined;
+  invoiceId?: string | undefined;
   description: string;
   responsible: string;
   date: string;
