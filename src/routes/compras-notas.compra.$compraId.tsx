@@ -196,7 +196,10 @@ function Page() {
                   variant="outline"
                   className="rounded-xl"
                   onClick={() => {
-                    if (!stage.trim()) return toast.error("Informe o nome da etapa.");
+                    if (!stage.trim()) {
+                      toast.error("Informe o nome da etapa.");
+                      return;
+                    }
                     linkStage(purchase.id, stage.trim());
                     toast.success("Compra vinculada à etapa.", { description: stage.trim() });
                     setStage("");
