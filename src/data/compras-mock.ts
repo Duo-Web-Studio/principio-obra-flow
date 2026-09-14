@@ -415,50 +415,51 @@ export const seedInvoices = invoices;
 export const seedDocuments = documents;
 export const seedHistory = history;
 
-export const seedPendencies: Pendency[] = purchases
-  .filter((p) => !p.invoiceNumber && p.status !== "Cancelada")
-  .slice(0, 6)
-  .map((p, i) => ({
-    id: `pend-nf-${i + 1}`,
-    type: "Compra sem nota fiscal" as const,
-    projectId: p.projectId,
-    purchaseId: p.id,
-    description: `${p.description} · ${p.code}`,
-    responsible: comprasUsers[i % comprasUsers.length]!,
-    date: formatDate(p.purchaseDate),
-    status: "Aberta" as const,
-    action: "Adicionar nota fiscal",
-  }))
-  .concat(
-    invoices
-      .filter((inv) => inv.status === "Sem comprovante")
-      .slice(0, 3)
-      .map((inv, i) => ({
-        id: `pend-comp-${i + 1}`,
-        type: "Compra sem comprovante" as const,
-        projectId: inv.projectId,
-        invoiceId: inv.id,
-        description: `${inv.invoiceNumber} sem comprovante de pagamento anexado`,
-        responsible: "Juliana Freitas",
-        date: formatDate(inv.issueDate),
-        status: "Em análise" as const,
-        action: "Anexar comprovante",
-      })),
-    invoices
-      .filter((inv) => inv.status === "Pagamento pendente")
-      .slice(0, 3)
-      .map((inv, i) => ({
-        id: `pend-pag-${i + 1}`,
-        type: "Pagamento pendente" as const,
-        projectId: inv.projectId,
-        invoiceId: inv.id,
-        description: `${inv.invoiceNumber} aguardando confirmação de pagamento`,
-        responsible: "Marcos Tavares",
-        date: formatDate(inv.issueDate),
-        status: "Aberta" as const,
-        action: "Confirmar pagamento",
-      })),
-  );
+export const seedPendencies: Pendency[] = [
+  ...purchases
+    .filter((p) => !p.invoiceNumber && p.status !== "Cancelada")
+    .slice(0, 6)
+    .map<Pendency>((p, i) => ({
+      id: `pend-nf-${i + 1}`,
+      type: "Compra sem nota fiscal",
+      projectId: p.projectId,
+      purchaseId: p.id,
+      description: `${p.description} · ${p.code}`,
+      responsible: comprasUsers[i % comprasUsers.length]!,
+      date: formatDate(p.purchaseDate),
+      status: "Aberta",
+      action: "Adicionar nota fiscal",
+    })),
+  ...invoices
+    .filter((inv) => inv.status === "Sem comprovante")
+    .slice(0, 3)
+    .map<Pendency>((inv, i) => ({
+      id: `pend-comp-${i + 1}`,
+      type: "Compra sem comprovante",
+      projectId: inv.projectId,
+      invoiceId: inv.id,
+      description: `${inv.invoiceNumber} sem comprovante de pagamento anexado`,
+      responsible: "Juliana Freitas",
+      date: formatDate(inv.issueDate),
+      status: "Em análise",
+      action: "Anexar comprovante",
+    })),
+  ...invoices
+    .filter((inv) => inv.status === "Pagamento pendente")
+    .slice(0, 3)
+    .map<Pendency>((inv, i) => ({
+      id: `pend-pag-${i + 1}`,
+      type: "Pagamento pendente",
+      projectId: inv.projectId,
+      invoiceId: inv.id,
+      description: `${inv.invoiceNumber} aguardando confirmação de pagamento`,
+      responsible: "Marcos Tavares",
+      date: formatDate(inv.issueDate),
+      status: "Aberta",
+      action: "Confirmar pagamento",
+    })),
+];
+
 
 export const comprasAlerts: ComprasAlert[] = [
   { id: "al-1", title: "Compra sem nota fiscal há 5 dias", detail: "CMP-00428 · Construmais Materiais · Residencial Jardim das Palmeiras", tone: "danger" },
