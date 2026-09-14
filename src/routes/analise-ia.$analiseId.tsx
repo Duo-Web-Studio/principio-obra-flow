@@ -36,7 +36,9 @@ export const Route = createFileRoute("/analise-ia/$analiseId")({
   }),
   component: () => (
     <AnalysisProvider>
-      <Page />
+      <DocumentViewerProvider>
+        <Page />
+      </DocumentViewerProvider>
     </AnalysisProvider>
   ),
 });
