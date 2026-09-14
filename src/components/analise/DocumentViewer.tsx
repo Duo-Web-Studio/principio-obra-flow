@@ -1,3 +1,4 @@
+import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
 import { Download, ExternalLink, FileText, Ruler } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -9,6 +10,29 @@ import type { AnalysisDocument } from "@/types/analysis";
 interface Props {
   document: AnalysisDocument | null;
   onOpenChange: (open: boolean) => void;
+}
+
+const OpenDocumentContext = createContext<((documentId: string) => void) | null>(null);
+
+/** Permite que qualquer origem exibida na análise abra o documento correspondente. */
+export function useOpenDocument() {
+  return useContext(OpenDocumentContext);
+}
+
+export function DocumentViewerProvider({ children }: { children: ReactNode }) {
+  const { analysis } = useAnalysis();
+  const [doc, setDoc] = useState<AnalysisDocument | null>(null);
+  const open = useCallback(
+    (documentId: string) => setDoc(analysis.documents.find((d) => d.id === documentId) ?? null),
+    [analysis.documents],
+  );
+  const value = useMemo(() => open, [open]);
+  return (
+    <OpenDocumentContext.Provider value={value}>
+      {children}
+      <DocumentViewer document={doc} onOpenChange={(o) => !o && setDoc(null)} />
+    </OpenDocumentContext.Provider>
+  );
 }
 
 function Info({ label, value }: { label: string; value: string | number }) {
