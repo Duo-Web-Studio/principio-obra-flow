@@ -26,6 +26,7 @@ const nav = [
   { to: "/etapas", label: "Etapas", icon: Layers3 },
   { to: "/materiais", label: "Materiais", icon: Package },
   { to: "/compras", label: "Compras", icon: ShoppingCart },
+  { to: "/compras-notas", label: "Notas Fiscais e Compras", icon: ReceiptText },
   { to: "/acompanhamento", label: "Acompanhamento", icon: Activity },
   { to: "/analise-ia", label: "Análise de Projetos IA", icon: BrainCircuit },
   { to: "/relatorios", label: "Relatórios", icon: FileBarChart2 },
