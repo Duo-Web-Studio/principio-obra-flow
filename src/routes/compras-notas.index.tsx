@@ -140,9 +140,9 @@ function Page() {
                     return (
                       <li key={a.id} className="flex gap-3 rounded-xl border border-line p-3">
                         <Icon className={a.tone === "danger" ? "size-4 shrink-0 text-primary" : "size-4 shrink-0 text-muted-foreground"} />
-                        <div>
-                          <p className="text-sm font-medium">{a.title}</p>
-                          <p className="text-xs text-muted-foreground">{a.detail}</p>
+                        <div className="min-w-0">
+                          <p className="text-sm font-medium break-words">{a.title}</p>
+                          <p className="text-xs text-muted-foreground break-words">{a.detail}</p>
                         </div>
                       </li>
                     );
