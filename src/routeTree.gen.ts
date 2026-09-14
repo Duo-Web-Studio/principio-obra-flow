@@ -20,8 +20,13 @@ import { Route as RelatoriosRouteImport } from './routes/relatorios'
 import { Route as AnaliseIaIndexRouteImport } from './routes/analise-ia.index'
 import { Route as AnaliseIaAnaliseIdRouteImport } from './routes/analise-ia.$analiseId'
 import { Route as AnaliseIaNovaRouteImport } from './routes/analise-ia.nova'
+import { Route as ComprasNotasIndexRouteImport } from './routes/compras-notas.index'
 import { Route as ObrasIndexRouteImport } from './routes/obras.index'
 import { Route as ObrasIdRouteImport } from './routes/obras.$id'
+import { Route as ComprasNotasCompraCompraIdRouteImport } from './routes/compras-notas.compra.$compraId'
+import { Route as ComprasNotasFornecedorFornecedorIdRouteImport } from './routes/compras-notas.fornecedor.$fornecedorId'
+import { Route as ComprasNotasObraObraIdRouteImport } from './routes/compras-notas.obra.$obraId'
+import { Route as ComprasNotasObraObraIdSetorSetorIdRouteImport } from './routes/compras-notas.obra.$obraId_.setor.$setorId'
 import { Route as ObrasIdEtapasEtapaIdServicoIdRouteImport } from './routes/obras.$id_.etapas.$etapaId.$servicoId'
 
 const IndexRoute = IndexRouteImport.update({
@@ -79,6 +84,11 @@ const AnaliseIaNovaRoute = AnaliseIaNovaRouteImport.update({
   path: '/analise-ia/nova',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ComprasNotasIndexRoute = ComprasNotasIndexRouteImport.update({
+  id: '/compras-notas/',
+  path: '/compras-notas/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ObrasIndexRoute = ObrasIndexRouteImport.update({
   id: '/obras/',
   path: '/obras/',
@@ -89,6 +99,29 @@ const ObrasIdRoute = ObrasIdRouteImport.update({
   path: '/obras/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ComprasNotasCompraCompraIdRoute =
+  ComprasNotasCompraCompraIdRouteImport.update({
+    id: '/compras-notas/compra/$compraId',
+    path: '/compras-notas/compra/$compraId',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ComprasNotasFornecedorFornecedorIdRoute =
+  ComprasNotasFornecedorFornecedorIdRouteImport.update({
+    id: '/compras-notas/fornecedor/$fornecedorId',
+    path: '/compras-notas/fornecedor/$fornecedorId',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ComprasNotasObraObraIdRoute = ComprasNotasObraObraIdRouteImport.update({
+  id: '/compras-notas/obra/$obraId',
+  path: '/compras-notas/obra/$obraId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ComprasNotasObraObraIdSetorSetorIdRoute =
+  ComprasNotasObraObraIdSetorSetorIdRouteImport.update({
+    id: '/compras-notas/obra/$obraId_/setor/$setorId',
+    path: '/compras-notas/obra/$obraId/setor/$setorId',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ObrasIdEtapasEtapaIdServicoIdRoute =
   ObrasIdEtapasEtapaIdServicoIdRouteImport.update({
     id: '/obras/$id_/etapas/$etapaId/$servicoId',
@@ -109,7 +142,12 @@ export interface FileRoutesByFullPath {
   '/analise-ia/nova': typeof AnaliseIaNovaRoute
   '/obras/$id': typeof ObrasIdRoute
   '/analise-ia/': typeof AnaliseIaIndexRoute
+  '/compras-notas/': typeof ComprasNotasIndexRoute
   '/obras/': typeof ObrasIndexRoute
+  '/compras-notas/compra/$compraId': typeof ComprasNotasCompraCompraIdRoute
+  '/compras-notas/fornecedor/$fornecedorId': typeof ComprasNotasFornecedorFornecedorIdRoute
+  '/compras-notas/obra/$obraId': typeof ComprasNotasObraObraIdRoute
+  '/compras-notas/obra/$obraId/setor/$setorId': typeof ComprasNotasObraObraIdSetorSetorIdRoute
   '/obras/$id/etapas/$etapaId/$servicoId': typeof ObrasIdEtapasEtapaIdServicoIdRoute
 }
 export interface FileRoutesByTo {
@@ -125,7 +163,12 @@ export interface FileRoutesByTo {
   '/analise-ia/nova': typeof AnaliseIaNovaRoute
   '/obras/$id': typeof ObrasIdRoute
   '/analise-ia': typeof AnaliseIaIndexRoute
+  '/compras-notas': typeof ComprasNotasIndexRoute
   '/obras': typeof ObrasIndexRoute
+  '/compras-notas/compra/$compraId': typeof ComprasNotasCompraCompraIdRoute
+  '/compras-notas/fornecedor/$fornecedorId': typeof ComprasNotasFornecedorFornecedorIdRoute
+  '/compras-notas/obra/$obraId': typeof ComprasNotasObraObraIdRoute
+  '/compras-notas/obra/$obraId/setor/$setorId': typeof ComprasNotasObraObraIdSetorSetorIdRoute
   '/obras/$id/etapas/$etapaId/$servicoId': typeof ObrasIdEtapasEtapaIdServicoIdRoute
 }
 export interface FileRoutesById {
@@ -142,7 +185,12 @@ export interface FileRoutesById {
   '/analise-ia/nova': typeof AnaliseIaNovaRoute
   '/obras/$id': typeof ObrasIdRoute
   '/analise-ia/': typeof AnaliseIaIndexRoute
+  '/compras-notas/': typeof ComprasNotasIndexRoute
   '/obras/': typeof ObrasIndexRoute
+  '/compras-notas/compra/$compraId': typeof ComprasNotasCompraCompraIdRoute
+  '/compras-notas/fornecedor/$fornecedorId': typeof ComprasNotasFornecedorFornecedorIdRoute
+  '/compras-notas/obra/$obraId': typeof ComprasNotasObraObraIdRoute
+  '/compras-notas/obra/$obraId_/setor/$setorId': typeof ComprasNotasObraObraIdSetorSetorIdRoute
   '/obras/$id_/etapas/$etapaId/$servicoId': typeof ObrasIdEtapasEtapaIdServicoIdRoute
 }
 export interface FileRouteTypes {
@@ -160,7 +208,12 @@ export interface FileRouteTypes {
     | '/analise-ia/nova'
     | '/obras/$id'
     | '/analise-ia/'
+    | '/compras-notas/'
     | '/obras/'
+    | '/compras-notas/compra/$compraId'
+    | '/compras-notas/fornecedor/$fornecedorId'
+    | '/compras-notas/obra/$obraId'
+    | '/compras-notas/obra/$obraId/setor/$setorId'
     | '/obras/$id/etapas/$etapaId/$servicoId'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -176,7 +229,12 @@ export interface FileRouteTypes {
     | '/analise-ia/nova'
     | '/obras/$id'
     | '/analise-ia'
+    | '/compras-notas'
     | '/obras'
+    | '/compras-notas/compra/$compraId'
+    | '/compras-notas/fornecedor/$fornecedorId'
+    | '/compras-notas/obra/$obraId'
+    | '/compras-notas/obra/$obraId/setor/$setorId'
     | '/obras/$id/etapas/$etapaId/$servicoId'
   id:
     | '__root__'
@@ -192,7 +250,12 @@ export interface FileRouteTypes {
     | '/analise-ia/nova'
     | '/obras/$id'
     | '/analise-ia/'
+    | '/compras-notas/'
     | '/obras/'
+    | '/compras-notas/compra/$compraId'
+    | '/compras-notas/fornecedor/$fornecedorId'
+    | '/compras-notas/obra/$obraId'
+    | '/compras-notas/obra/$obraId_/setor/$setorId'
     | '/obras/$id_/etapas/$etapaId/$servicoId'
   fileRoutesById: FileRoutesById
 }
@@ -209,7 +272,12 @@ export interface RootRouteChildren {
   AnaliseIaNovaRoute: typeof AnaliseIaNovaRoute
   ObrasIdRoute: typeof ObrasIdRoute
   AnaliseIaIndexRoute: typeof AnaliseIaIndexRoute
+  ComprasNotasIndexRoute: typeof ComprasNotasIndexRoute
   ObrasIndexRoute: typeof ObrasIndexRoute
+  ComprasNotasCompraCompraIdRoute: typeof ComprasNotasCompraCompraIdRoute
+  ComprasNotasFornecedorFornecedorIdRoute: typeof ComprasNotasFornecedorFornecedorIdRoute
+  ComprasNotasObraObraIdRoute: typeof ComprasNotasObraObraIdRoute
+  ComprasNotasObraObraIdSetorSetorIdRoute: typeof ComprasNotasObraObraIdSetorSetorIdRoute
   ObrasIdEtapasEtapaIdServicoIdRoute: typeof ObrasIdEtapasEtapaIdServicoIdRoute
 }
 
@@ -292,6 +360,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AnaliseIaNovaRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/compras-notas/': {
+      id: '/compras-notas/'
+      path: '/compras-notas'
+      fullPath: '/compras-notas/'
+      preLoaderRoute: typeof ComprasNotasIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/obras/': {
       id: '/obras/'
       path: '/obras'
@@ -304,6 +379,34 @@ declare module '@tanstack/react-router' {
       path: '/obras/$id'
       fullPath: '/obras/$id'
       preLoaderRoute: typeof ObrasIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/compras-notas/compra/$compraId': {
+      id: '/compras-notas/compra/$compraId'
+      path: '/compras-notas/compra/$compraId'
+      fullPath: '/compras-notas/compra/$compraId'
+      preLoaderRoute: typeof ComprasNotasCompraCompraIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/compras-notas/fornecedor/$fornecedorId': {
+      id: '/compras-notas/fornecedor/$fornecedorId'
+      path: '/compras-notas/fornecedor/$fornecedorId'
+      fullPath: '/compras-notas/fornecedor/$fornecedorId'
+      preLoaderRoute: typeof ComprasNotasFornecedorFornecedorIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/compras-notas/obra/$obraId': {
+      id: '/compras-notas/obra/$obraId'
+      path: '/compras-notas/obra/$obraId'
+      fullPath: '/compras-notas/obra/$obraId'
+      preLoaderRoute: typeof ComprasNotasObraObraIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/compras-notas/obra/$obraId_/setor/$setorId': {
+      id: '/compras-notas/obra/$obraId_/setor/$setorId'
+      path: '/compras-notas/obra/$obraId/setor/$setorId'
+      fullPath: '/compras-notas/obra/$obraId/setor/$setorId'
+      preLoaderRoute: typeof ComprasNotasObraObraIdSetorSetorIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/obras/$id_/etapas/$etapaId/$servicoId': {
@@ -329,7 +432,14 @@ const rootRouteChildren: RootRouteChildren = {
   AnaliseIaNovaRoute: AnaliseIaNovaRoute,
   ObrasIdRoute: ObrasIdRoute,
   AnaliseIaIndexRoute: AnaliseIaIndexRoute,
+  ComprasNotasIndexRoute: ComprasNotasIndexRoute,
   ObrasIndexRoute: ObrasIndexRoute,
+  ComprasNotasCompraCompraIdRoute: ComprasNotasCompraCompraIdRoute,
+  ComprasNotasFornecedorFornecedorIdRoute:
+    ComprasNotasFornecedorFornecedorIdRoute,
+  ComprasNotasObraObraIdRoute: ComprasNotasObraObraIdRoute,
+  ComprasNotasObraObraIdSetorSetorIdRoute:
+    ComprasNotasObraObraIdSetorSetorIdRoute,
   ObrasIdEtapasEtapaIdServicoIdRoute: ObrasIdEtapasEtapaIdServicoIdRoute,
 }
 export const routeTree = rootRouteImport
