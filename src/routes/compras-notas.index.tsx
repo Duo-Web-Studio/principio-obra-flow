@@ -132,7 +132,7 @@ function Page() {
 
           <Reveal delay={0.05}>
             <div className="grid gap-3 lg:grid-cols-2">
-              <div className="surface p-5">
+              <div className="surface min-w-0 p-5">
                 <p className="mb-3 text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">Alertas</p>
                 <ul className="space-y-2.5">
                   {comprasAlerts.map((a) => {
@@ -150,7 +150,7 @@ function Page() {
                 </ul>
               </div>
 
-              <div className="surface p-5">
+              <div className="surface min-w-0 p-5">
                 <p className="mb-3 text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">Obras</p>
                 <ul className="space-y-2">
                   {comprasProjects.map((proj) => {
@@ -163,7 +163,7 @@ function Page() {
                           params={{ obraId: proj.id }}
                           className="flex items-center justify-between gap-3 rounded-xl border border-line p-3 transition-colors hover:bg-concrete/50"
                         >
-                          <span className="flex min-w-0 items-center gap-3">
+                          <span className="flex min-w-0 flex-1 items-center gap-3">
                             <Building2 className="size-4 shrink-0 text-muted-foreground" />
                             <span className="min-w-0">
                               <span className="block truncate text-sm font-medium">{proj.name}</span>
