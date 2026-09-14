@@ -54,7 +54,7 @@ export function Sidebar() {
 
       <nav className="mt-2 flex flex-1 flex-col gap-1 px-3">
         {nav.map((item) => {
-          const active = item.to === "/" ? pathname === "/" : pathname.startsWith(item.to);
+          const active = item.to === "/" ? pathname === "/" : (pathname === item.to || pathname.startsWith(`${item.to}/`));
           const link = (
             <Link
               key={item.to}
@@ -123,11 +123,11 @@ export function Sidebar() {
 
 export function MobileNav() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
-  const items = [nav[0], nav[2], nav[4], nav[5], nav[7]];
+  const items = [nav[0], nav[2], nav[5], nav[6], nav[8]];
   return (
     <nav className="fixed inset-x-0 bottom-0 z-40 flex h-16 items-center justify-around border-t border-line bg-card/95 backdrop-blur md:hidden">
       {items.map((item) => {
-        const active = item.to === "/" ? pathname === "/" : pathname.startsWith(item.to);
+        const active = item.to === "/" ? pathname === "/" : (pathname === item.to || pathname.startsWith(`${item.to}/`));
         return (
           <Link key={item.to} to={item.to} className="flex flex-col items-center gap-1 px-2 text-[11px] font-medium text-muted-foreground">
             <item.icon className={cn("size-5", active && "text-primary")} strokeWidth={1.75} />
