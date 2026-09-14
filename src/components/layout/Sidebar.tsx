@@ -9,6 +9,7 @@ import {
   LayoutDashboard,
   Layers3,
   Package,
+  ReceiptText,
   Settings,
   ShoppingCart,
   Activity,
