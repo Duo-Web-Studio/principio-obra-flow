@@ -20,6 +20,7 @@ import { Route as RelatoriosRouteImport } from './routes/relatorios'
 import { Route as AnaliseIaIndexRouteImport } from './routes/analise-ia.index'
 import { Route as AnaliseIaAnaliseIdRouteImport } from './routes/analise-ia.$analiseId'
 import { Route as AnaliseIaNovaRouteImport } from './routes/analise-ia.nova'
+import { Route as ComprasNotasIndexRouteImport } from './routes/compras-notas.index'
 import { Route as ObrasIndexRouteImport } from './routes/obras.index'
 import { Route as ObrasIdRouteImport } from './routes/obras.$id'
 import { Route as ObrasIdEtapasEtapaIdServicoIdRouteImport } from './routes/obras.$id_.etapas.$etapaId.$servicoId'
@@ -79,6 +80,11 @@ const AnaliseIaNovaRoute = AnaliseIaNovaRouteImport.update({
   path: '/analise-ia/nova',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ComprasNotasIndexRoute = ComprasNotasIndexRouteImport.update({
+  id: '/compras-notas/',
+  path: '/compras-notas/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ObrasIndexRoute = ObrasIndexRouteImport.update({
   id: '/obras/',
   path: '/obras/',
@@ -109,6 +115,7 @@ export interface FileRoutesByFullPath {
   '/analise-ia/nova': typeof AnaliseIaNovaRoute
   '/obras/$id': typeof ObrasIdRoute
   '/analise-ia/': typeof AnaliseIaIndexRoute
+  '/compras-notas/': typeof ComprasNotasIndexRoute
   '/obras/': typeof ObrasIndexRoute
   '/obras/$id/etapas/$etapaId/$servicoId': typeof ObrasIdEtapasEtapaIdServicoIdRoute
 }
@@ -125,6 +132,7 @@ export interface FileRoutesByTo {
   '/analise-ia/nova': typeof AnaliseIaNovaRoute
   '/obras/$id': typeof ObrasIdRoute
   '/analise-ia': typeof AnaliseIaIndexRoute
+  '/compras-notas': typeof ComprasNotasIndexRoute
   '/obras': typeof ObrasIndexRoute
   '/obras/$id/etapas/$etapaId/$servicoId': typeof ObrasIdEtapasEtapaIdServicoIdRoute
 }
@@ -142,6 +150,7 @@ export interface FileRoutesById {
   '/analise-ia/nova': typeof AnaliseIaNovaRoute
   '/obras/$id': typeof ObrasIdRoute
   '/analise-ia/': typeof AnaliseIaIndexRoute
+  '/compras-notas/': typeof ComprasNotasIndexRoute
   '/obras/': typeof ObrasIndexRoute
   '/obras/$id_/etapas/$etapaId/$servicoId': typeof ObrasIdEtapasEtapaIdServicoIdRoute
 }
@@ -160,6 +169,7 @@ export interface FileRouteTypes {
     | '/analise-ia/nova'
     | '/obras/$id'
     | '/analise-ia/'
+    | '/compras-notas/'
     | '/obras/'
     | '/obras/$id/etapas/$etapaId/$servicoId'
   fileRoutesByTo: FileRoutesByTo
@@ -176,6 +186,7 @@ export interface FileRouteTypes {
     | '/analise-ia/nova'
     | '/obras/$id'
     | '/analise-ia'
+    | '/compras-notas'
     | '/obras'
     | '/obras/$id/etapas/$etapaId/$servicoId'
   id:
@@ -192,6 +203,7 @@ export interface FileRouteTypes {
     | '/analise-ia/nova'
     | '/obras/$id'
     | '/analise-ia/'
+    | '/compras-notas/'
     | '/obras/'
     | '/obras/$id_/etapas/$etapaId/$servicoId'
   fileRoutesById: FileRoutesById
@@ -209,6 +221,7 @@ export interface RootRouteChildren {
   AnaliseIaNovaRoute: typeof AnaliseIaNovaRoute
   ObrasIdRoute: typeof ObrasIdRoute
   AnaliseIaIndexRoute: typeof AnaliseIaIndexRoute
+  ComprasNotasIndexRoute: typeof ComprasNotasIndexRoute
   ObrasIndexRoute: typeof ObrasIndexRoute
   ObrasIdEtapasEtapaIdServicoIdRoute: typeof ObrasIdEtapasEtapaIdServicoIdRoute
 }
@@ -292,6 +305,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AnaliseIaNovaRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/compras-notas/': {
+      id: '/compras-notas/'
+      path: '/compras-notas'
+      fullPath: '/compras-notas/'
+      preLoaderRoute: typeof ComprasNotasIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/obras/': {
       id: '/obras/'
       path: '/obras'
@@ -329,6 +349,7 @@ const rootRouteChildren: RootRouteChildren = {
   AnaliseIaNovaRoute: AnaliseIaNovaRoute,
   ObrasIdRoute: ObrasIdRoute,
   AnaliseIaIndexRoute: AnaliseIaIndexRoute,
+  ComprasNotasIndexRoute: ComprasNotasIndexRoute,
   ObrasIndexRoute: ObrasIndexRoute,
   ObrasIdEtapasEtapaIdServicoIdRoute: ObrasIdEtapasEtapaIdServicoIdRoute,
 }
