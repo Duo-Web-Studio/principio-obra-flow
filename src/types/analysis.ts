@@ -60,6 +60,8 @@ export interface AnalysisDocument {
   layers?: string[];
   elementsFound: number;
   previousRevision?: string;
+  /** Caminho do arquivo enviado/analisado, quando disponível para visualização. */
+  fileUrl?: string;
 }
 
 /** Origem rastreável de um dado usado pela IA. */
