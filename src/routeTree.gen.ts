@@ -25,6 +25,7 @@ import { Route as ObrasIndexRouteImport } from './routes/obras.index'
 import { Route as ObrasIdRouteImport } from './routes/obras.$id'
 import { Route as ComprasNotasCompraCompraIdRouteImport } from './routes/compras-notas.compra.$compraId'
 import { Route as ComprasNotasObraObraIdRouteImport } from './routes/compras-notas.obra.$obraId'
+import { Route as ComprasNotasObraObraIdSetorSetorIdRouteImport } from './routes/compras-notas.obra.$obraId_.setor.$setorId'
 import { Route as ObrasIdEtapasEtapaIdServicoIdRouteImport } from './routes/obras.$id_.etapas.$etapaId.$servicoId'
 
 const IndexRoute = IndexRouteImport.update({
@@ -108,6 +109,12 @@ const ComprasNotasObraObraIdRoute = ComprasNotasObraObraIdRouteImport.update({
   path: '/compras-notas/obra/$obraId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ComprasNotasObraObraIdSetorSetorIdRoute =
+  ComprasNotasObraObraIdSetorSetorIdRouteImport.update({
+    id: '/compras-notas/obra/$obraId_/setor/$setorId',
+    path: '/compras-notas/obra/$obraId/setor/$setorId',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ObrasIdEtapasEtapaIdServicoIdRoute =
   ObrasIdEtapasEtapaIdServicoIdRouteImport.update({
     id: '/obras/$id_/etapas/$etapaId/$servicoId',
@@ -132,6 +139,7 @@ export interface FileRoutesByFullPath {
   '/obras/': typeof ObrasIndexRoute
   '/compras-notas/compra/$compraId': typeof ComprasNotasCompraCompraIdRoute
   '/compras-notas/obra/$obraId': typeof ComprasNotasObraObraIdRoute
+  '/compras-notas/obra/$obraId/setor/$setorId': typeof ComprasNotasObraObraIdSetorSetorIdRoute
   '/obras/$id/etapas/$etapaId/$servicoId': typeof ObrasIdEtapasEtapaIdServicoIdRoute
 }
 export interface FileRoutesByTo {
@@ -151,6 +159,7 @@ export interface FileRoutesByTo {
   '/obras': typeof ObrasIndexRoute
   '/compras-notas/compra/$compraId': typeof ComprasNotasCompraCompraIdRoute
   '/compras-notas/obra/$obraId': typeof ComprasNotasObraObraIdRoute
+  '/compras-notas/obra/$obraId/setor/$setorId': typeof ComprasNotasObraObraIdSetorSetorIdRoute
   '/obras/$id/etapas/$etapaId/$servicoId': typeof ObrasIdEtapasEtapaIdServicoIdRoute
 }
 export interface FileRoutesById {
@@ -171,6 +180,7 @@ export interface FileRoutesById {
   '/obras/': typeof ObrasIndexRoute
   '/compras-notas/compra/$compraId': typeof ComprasNotasCompraCompraIdRoute
   '/compras-notas/obra/$obraId': typeof ComprasNotasObraObraIdRoute
+  '/compras-notas/obra/$obraId_/setor/$setorId': typeof ComprasNotasObraObraIdSetorSetorIdRoute
   '/obras/$id_/etapas/$etapaId/$servicoId': typeof ObrasIdEtapasEtapaIdServicoIdRoute
 }
 export interface FileRouteTypes {
@@ -192,6 +202,7 @@ export interface FileRouteTypes {
     | '/obras/'
     | '/compras-notas/compra/$compraId'
     | '/compras-notas/obra/$obraId'
+    | '/compras-notas/obra/$obraId/setor/$setorId'
     | '/obras/$id/etapas/$etapaId/$servicoId'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -211,6 +222,7 @@ export interface FileRouteTypes {
     | '/obras'
     | '/compras-notas/compra/$compraId'
     | '/compras-notas/obra/$obraId'
+    | '/compras-notas/obra/$obraId/setor/$setorId'
     | '/obras/$id/etapas/$etapaId/$servicoId'
   id:
     | '__root__'
@@ -230,6 +242,7 @@ export interface FileRouteTypes {
     | '/obras/'
     | '/compras-notas/compra/$compraId'
     | '/compras-notas/obra/$obraId'
+    | '/compras-notas/obra/$obraId_/setor/$setorId'
     | '/obras/$id_/etapas/$etapaId/$servicoId'
   fileRoutesById: FileRoutesById
 }
@@ -250,6 +263,7 @@ export interface RootRouteChildren {
   ObrasIndexRoute: typeof ObrasIndexRoute
   ComprasNotasCompraCompraIdRoute: typeof ComprasNotasCompraCompraIdRoute
   ComprasNotasObraObraIdRoute: typeof ComprasNotasObraObraIdRoute
+  ComprasNotasObraObraIdSetorSetorIdRoute: typeof ComprasNotasObraObraIdSetorSetorIdRoute
   ObrasIdEtapasEtapaIdServicoIdRoute: typeof ObrasIdEtapasEtapaIdServicoIdRoute
 }
 
@@ -367,6 +381,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ComprasNotasObraObraIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/compras-notas/obra/$obraId_/setor/$setorId': {
+      id: '/compras-notas/obra/$obraId_/setor/$setorId'
+      path: '/compras-notas/obra/$obraId/setor/$setorId'
+      fullPath: '/compras-notas/obra/$obraId/setor/$setorId'
+      preLoaderRoute: typeof ComprasNotasObraObraIdSetorSetorIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/obras/$id_/etapas/$etapaId/$servicoId': {
       id: '/obras/$id_/etapas/$etapaId/$servicoId'
       path: '/obras/$id/etapas/$etapaId/$servicoId'
@@ -394,6 +415,8 @@ const rootRouteChildren: RootRouteChildren = {
   ObrasIndexRoute: ObrasIndexRoute,
   ComprasNotasCompraCompraIdRoute: ComprasNotasCompraCompraIdRoute,
   ComprasNotasObraObraIdRoute: ComprasNotasObraObraIdRoute,
+  ComprasNotasObraObraIdSetorSetorIdRoute:
+    ComprasNotasObraObraIdSetorSetorIdRoute,
   ObrasIdEtapasEtapaIdServicoIdRoute: ObrasIdEtapasEtapaIdServicoIdRoute,
 }
 export const routeTree = rootRouteImport
