@@ -14,8 +14,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   return (
     <DemoProvider>
-      <TooltipProvider delayDuration={200}>
-        <div className="flex min-h-screen bg-background">
+    <ComprasProvider>
+    <TooltipProvider delayDuration={200}>
+      <div className="flex min-h-screen bg-background">
           <Sidebar />
           <div className="flex min-w-0 flex-1 flex-col">
             <Header />
