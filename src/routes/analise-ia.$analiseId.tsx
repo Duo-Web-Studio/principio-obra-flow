@@ -20,7 +20,7 @@ import { ExportMenu } from "@/components/analise/ExportMenu";
 import { ConfidenceBadge } from "@/components/analise/ConfidenceBadge";
 import { AnalysisStatusBadge } from "@/components/analise/AnalysisStatusBadge";
 import { ReasoningFlow } from "@/components/analise/ReasoningFlow";
-import { DocumentViewer } from "@/components/analise/DocumentViewer";
+import { DocumentViewer, DocumentViewerProvider } from "@/components/analise/DocumentViewer";
 import type { AnalysisDocument, Calculation, ConstructiveElement } from "@/types/analysis";
 
 export const Route = createFileRoute("/analise-ia/$analiseId")({
