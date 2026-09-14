@@ -111,7 +111,7 @@ function Page() {
       </div>
 
       <Tabs defaultValue="visao" className="w-full">
-        <div className="overflow-x-auto pb-1">
+        <div className="w-full max-w-full overflow-x-auto pb-1">
           <TabsList className="w-max rounded-xl">
             <TabsTrigger value="visao" className="rounded-lg">Visão geral</TabsTrigger>
             <TabsTrigger value="compras" className="rounded-lg">Compras</TabsTrigger>
