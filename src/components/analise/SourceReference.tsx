@@ -1,5 +1,6 @@
 import { FileText, Ruler } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useOpenDocument } from "./DocumentViewer";
 import type { Source } from "@/types/analysis";
 
 export function sourceLabel(s: Source) {
@@ -13,18 +14,35 @@ export function sourceLabel(s: Source) {
 
 export function SourceReference({ source, className }: { source: Source; className?: string }) {
   const Icon = source.type === "DWG" ? Ruler : FileText;
-  return (
-    <div className={cn("flex items-start gap-2 rounded-xl border border-line bg-concrete/50 px-3 py-2", className)}>
+  const openDocument = useOpenDocument();
+  const detail =
+    [source.layer && `Layer ${source.layer}`, source.entity, source.sheet && `Prancha ${source.sheet}`, source.page && `Página ${source.page}`]
+      .filter(Boolean)
+      .join(" · ") || (source.type === "DWG" ? "Geometria CAD" : "Documento PDF");
+
+  const content = (
+    <>
       <Icon className="mt-0.5 size-3.5 shrink-0 text-primary" strokeWidth={1.75} />
       <div className="min-w-0 text-xs">
         <p className="truncate font-medium text-foreground">{source.documentName}</p>
-        <p className="text-muted-foreground">
-          {[source.layer && `Layer ${source.layer}`, source.entity, source.sheet && `Prancha ${source.sheet}`, source.page && `Página ${source.page}`]
-            .filter(Boolean)
-            .join(" · ") || (source.type === "DWG" ? "Geometria CAD" : "Documento PDF")}
-        </p>
+        <p className="text-muted-foreground">{detail}</p>
       </div>
-    </div>
+    </>
+  );
+
+  const base = "flex items-start gap-2 rounded-xl border border-line bg-concrete/50 px-3 py-2";
+
+  if (!openDocument) return <div className={cn(base, className)}>{content}</div>;
+
+  return (
+    <button
+      type="button"
+      onClick={() => openDocument(source.documentId)}
+      title={`Abrir ${source.documentName}`}
+      className={cn(base, "w-full text-left transition-colors hover:border-primary/40 hover:bg-concrete", className)}
+    >
+      {content}
+    </button>
   );
 }
 

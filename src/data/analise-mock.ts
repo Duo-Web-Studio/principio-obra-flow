@@ -96,6 +96,7 @@ export const documentosDemo: AnalysisDocument[] = [
     status: "Interpretado",
     pages: 9,
     elementsFound: 138,
+    fileUrl: "/projetos-demo/Hidraulico_R01.pdf",
   },
   {
     id: "doc-ele-pdf",

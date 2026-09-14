@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowLeft, Calculator, FileStack, Layers3, Package, ShieldCheck, Send, TriangleAlert, Wrench } from "lucide-react";
+import { ArrowLeft, Calculator, Eye, FileStack, Layers3, Package, ShieldCheck, Send, TriangleAlert, Wrench } from "lucide-react";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { StatCard } from "@/components/shared/StatCard";
 import { Reveal, SectionTitle } from "@/components/shared/Reveal";
@@ -20,7 +20,8 @@ import { ExportMenu } from "@/components/analise/ExportMenu";
 import { ConfidenceBadge } from "@/components/analise/ConfidenceBadge";
 import { AnalysisStatusBadge } from "@/components/analise/AnalysisStatusBadge";
 import { ReasoningFlow } from "@/components/analise/ReasoningFlow";
-import type { Calculation, ConstructiveElement } from "@/types/analysis";
+import { DocumentViewer, DocumentViewerProvider } from "@/components/analise/DocumentViewer";
+import type { AnalysisDocument, Calculation, ConstructiveElement } from "@/types/analysis";
 
 export const Route = createFileRoute("/analise-ia/$analiseId")({
   head: () => ({
@@ -35,7 +36,9 @@ export const Route = createFileRoute("/analise-ia/$analiseId")({
   }),
   component: () => (
     <AnalysisProvider>
-      <Page />
+      <DocumentViewerProvider>
+        <Page />
+      </DocumentViewerProvider>
     </AnalysisProvider>
   ),
 });
@@ -57,6 +60,12 @@ function Page() {
   const [calc, setCalc] = useState<Calculation | null>(null);
   const [viewer, setViewer] = useState<ConstructiveElement | null>(null);
   const [integrar, setIntegrar] = useState(false);
+  const [doc, setDoc] = useState<AnalysisDocument | null>(null);
+  const [disciplina, setDisciplina] = useState("Todas");
+
+  const disciplinasDocs = Array.from(new Set(analysis.documents.map((d) => String(d.discipline))));
+  const documentosFiltrados = analysis.documents.filter((d) => disciplina === "Todas" || d.discipline === disciplina);
+
 
   const abrirMemoria = (calculationId?: string) => {
     const c = analysis.calculations.find((x) => x.id === calculationId) ?? analysis.calculations[0] ?? null;
@@ -178,9 +187,24 @@ function Page() {
           </div>
         </TabsContent>
 
-        <TabsContent value="documentos" className="mt-5">
+        <TabsContent value="documentos" className="mt-5 space-y-4">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">Disciplina</span>
+            {["Todas", ...disciplinasDocs].map((d) => (
+              <button
+                key={d}
+                onClick={() => setDisciplina(d)}
+                className={`rounded-xl border px-3 py-1.5 text-xs font-medium transition-colors ${
+                  disciplina === d ? "border-primary bg-primary text-primary-foreground" : "border-line bg-card text-muted-foreground hover:bg-concrete/50"
+                }`}
+              >
+                {d}
+              </button>
+            ))}
+          </div>
+
           <div className="overflow-x-auto rounded-2xl border border-line scrollbar-thin">
-            <table className="w-full min-w-[820px] text-sm">
+            <table className="w-full min-w-[880px] text-sm">
               <thead>
                 <tr className="bg-concrete/70 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                   <th className="px-4 py-3">Documento</th>
@@ -189,11 +213,16 @@ function Page() {
                   <th className="px-4 py-3">Revisão</th>
                   <th className="px-4 py-3">Elementos identificados</th>
                   <th className="px-4 py-3">Situação</th>
+                  <th className="px-4 py-3 text-right">Arquivo</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-line">
-                {analysis.documents.map((d) => (
-                  <tr key={d.id} className="bg-card transition-colors hover:bg-concrete/40">
+                {documentosFiltrados.map((d) => (
+                  <tr
+                    key={d.id}
+                    onClick={() => setDoc(d)}
+                    className="cursor-pointer bg-card transition-colors hover:bg-concrete/40"
+                  >
                     <td className="px-4 py-3 font-medium">
                       <span className="flex items-center gap-2">
                         <FileStack className="size-4 text-muted-foreground" /> {d.name}
@@ -204,11 +233,24 @@ function Page() {
                     <td className="px-4 py-3 tabular-nums">{d.revision}</td>
                     <td className="px-4 py-3 tabular-nums">{d.elementsFound}</td>
                     <td className="px-4 py-3"><AnalysisStatusBadge status={d.status} /></td>
+                    <td className="px-4 py-3 text-right">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="rounded-xl"
+                        onClick={(e) => { e.stopPropagation(); setDoc(d); }}
+                      >
+                        <Eye className="mr-2 size-4" /> Ver documento
+                      </Button>
+                    </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
+          <p className="text-xs text-muted-foreground">
+            Clique em um documento para ver o arquivo enviado à IA e tudo o que foi extraído dele.
+          </p>
         </TabsContent>
       </Tabs>
 
@@ -218,6 +260,7 @@ function Page() {
 
       <CalculationMemory calculation={calc} onOpenChange={(o) => !o && setCalc(null)} onSeeSource={(code) => abrirOrigem(code)} />
       <ProjectViewer element={viewer} onOpenChange={(o) => !o && setViewer(null)} />
+      <DocumentViewer document={doc} onOpenChange={(o) => !o && setDoc(null)} />
       <IntegrationDialog open={integrar} onOpenChange={setIntegrar} />
     </div>
   );
