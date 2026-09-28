@@ -18,7 +18,7 @@ import { useDemo } from "@/lib/demo-store";
 import { acompanhamentoEtapas, previstoRealizadoMateriais, formatNumber } from "@/data/mock";
 import { cn } from "@/lib/utils";
 
-export const Route = createFileRoute("/acompanhamento")({
+export const Route = createFileRoute("/_authenticated/acompanhamento")({
   head: () => ({
     meta: [
       { title: "Acompanhamento da execução — Princípio Gestão de Obras" },

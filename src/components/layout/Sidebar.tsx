@@ -17,7 +17,9 @@ import {
 import { motion } from "motion/react";
 import { cn } from "@/lib/utils";
 import { useDemo } from "@/lib/demo-store";
-import { currentUser } from "@/data/mock";
+import { useSession } from "@/routes/_authenticated/route";
+import { useSignOut } from "@/lib/use-sign-out";
+import { LogOut } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
 const nav = [
@@ -33,8 +35,23 @@ const nav = [
   { to: "/relatorios", label: "Relatórios", icon: FileBarChart2 },
 ] as const;
 
+const COMPRAS_NAV = ["/compras", "/compras-notas"];
+function visibleNav(role: string | null) {
+  return role === "admin" ? [...nav] : nav.filter((n) => COMPRAS_NAV.includes(n.to));
+}
+export function roleLabel(role: string | null) {
+  return role === "admin" ? "Administrador" : role === "compras" ? "Compras" : "Sem acesso";
+}
+export function initialsOf(nome: string) {
+  return nome.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]!.toUpperCase()).join("") || "?";
+}
+
 export function Sidebar() {
   const { sidebarCollapsed, toggleSidebar } = useDemo();
+  const session = useSession();
+  const signOut = useSignOut();
+  const items = visibleNav(session.role);
+  const initials = initialsOf(session.nome);
   const pathname = useRouterState({ select: (s) => s.location.pathname });
 
   return (
@@ -53,7 +70,7 @@ export function Sidebar() {
       </div>
 
       <nav className="mt-2 flex flex-1 flex-col gap-1 px-3">
-        {nav.map((item) => {
+        {items.map((item) => {
           const active = item.to === "/" ? pathname === "/" : (pathname === item.to || pathname.startsWith(`${item.to}/`));
           const link = (
             <Link
@@ -100,15 +117,22 @@ export function Sidebar() {
         </Link>
         <div className={cn("mt-1 flex items-center gap-3 rounded-xl border border-line bg-concrete/60 p-2", sidebarCollapsed && "justify-center p-1.5")}>
           <div className="grid size-8 shrink-0 place-items-center rounded-full bg-graphite text-xs font-semibold text-primary-foreground">
-            {currentUser.initials}
+            {initials}
           </div>
           {!sidebarCollapsed && (
             <div className="min-w-0">
-              <p className="truncate text-sm font-medium text-foreground">{currentUser.name}</p>
-              <p className="truncate text-xs text-muted-foreground">{currentUser.role}</p>
+              <p className="truncate text-sm font-medium text-foreground">{session.nome}</p>
+              <p className="truncate text-xs text-muted-foreground">{roleLabel(session.role)}</p>
             </div>
           )}
         </div>
+        <button
+          onClick={signOut}
+          className={cn("flex h-9 items-center gap-2 rounded-xl px-3 text-xs font-medium text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-foreground", sidebarCollapsed && "justify-center px-0")}
+          aria-label="Sair"
+        >
+          <LogOut className="size-4" />{!sidebarCollapsed && "Sair"}
+        </button>
         <button
           onClick={toggleSidebar}
           className="mt-1 flex h-9 items-center justify-center gap-2 rounded-xl text-xs font-medium text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-foreground"
@@ -123,7 +147,8 @@ export function Sidebar() {
 
 export function MobileNav() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
-  const items = [nav[0], nav[2], nav[5], nav[6], nav[8]];
+  const session = useSession();
+  const items = session.role === "compras" ? visibleNav("compras") : [nav[0], nav[1], nav[2], nav[3], nav[6]];
   return (
     <nav className="fixed inset-x-0 bottom-0 z-40 flex h-16 items-center justify-around border-t border-line bg-card/95 backdrop-blur md:hidden">
       {items.map((item) => {

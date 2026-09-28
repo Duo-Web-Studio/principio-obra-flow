@@ -14,7 +14,7 @@ import { obraDemo } from "@/data/analise-mock";
 import { useDemo } from "@/lib/demo-store";
 import { cn } from "@/lib/utils";
 
-export const Route = createFileRoute("/analise-ia/nova")({
+export const Route = createFileRoute("/_authenticated/analise-ia/nova")({
   head: () => ({
     meta: [
       { title: "Nova análise de projetos — Princípio Gestão de Obras" },

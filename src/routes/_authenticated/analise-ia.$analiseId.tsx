@@ -23,7 +23,7 @@ import { ReasoningFlow } from "@/components/analise/ReasoningFlow";
 import { DocumentViewer, DocumentViewerProvider } from "@/components/analise/DocumentViewer";
 import type { AnalysisDocument, Calculation, ConstructiveElement } from "@/types/analysis";
 
-export const Route = createFileRoute("/analise-ia/$analiseId")({
+export const Route = createFileRoute("/_authenticated/analise-ia/$analiseId")({
   head: () => ({
     meta: [
       { title: "Resultado da Análise Inteligente — Princípio Gestão de Obras" },

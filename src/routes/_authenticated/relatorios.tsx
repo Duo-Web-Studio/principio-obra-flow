@@ -10,7 +10,7 @@ import { Reveal } from "@/components/shared/Reveal";
 import { ProgressBar } from "@/components/shared/ProgressBar";
 import { relatorios, acompanhamentoEtapas } from "@/data/mock";
 
-export const Route = createFileRoute("/relatorios")({
+export const Route = createFileRoute("/_authenticated/relatorios")({
   head: () => ({
     meta: [
       { title: "Relatórios — Princípio" },

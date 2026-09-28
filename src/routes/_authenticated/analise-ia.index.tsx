@@ -9,7 +9,7 @@ import { ConfidenceBadge } from "@/components/analise/ConfidenceBadge";
 import { AnalysisStatusBadge } from "@/components/analise/AnalysisStatusBadge";
 import { analiseDemo, historicoAnalises, revisaoDetectada } from "@/data/analise-mock";
 
-export const Route = createFileRoute("/analise-ia/")({
+export const Route = createFileRoute("/_authenticated/analise-ia/")({
   head: () => ({
     meta: [
       { title: "Análise Inteligente de Projetos — Princípio Gestão de Obras" },
