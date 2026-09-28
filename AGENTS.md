@@ -8,3 +8,10 @@
 > Commits you push to the connected branch sync back to Lovable and show up in
 > the editor, so keep the branch in a working state.
 <!-- LOVABLE:END -->
+
+## Architecture rules
+- All app pages live under `src/routes/_authenticated/` (layout renders AppShell and resolves role); `/auth` and `/reset-password` are the only public routes — why: internal-only system.
+- Roles in `user_roles` (`admin`, `compras`); first signed-in user claims admin via `claim_first_admin()` rpc — why: no public signup, admin creates accounts via `src/lib/equipe.functions.ts`.
+- Obras/etapas/serviços are read/written with the browser client under RLS via `src/lib/obras-api.ts` (single `["obras"]` query, derived progress/status) — why: RLS enforces admin-only writes; no duplicate server layer.
+- Progress, previsto and status are computed from service dates/progress, never stored — why: single source of truth.
+- Materiais, Compras, Notas, Acompanhamento, Relatórios and Análise IA still use demo mocks until their phase.
