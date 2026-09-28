@@ -14,16 +14,205 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      etapas: {
+        Row: {
+          created_at: string
+          fim: string | null
+          id: string
+          inicio: string | null
+          nome: string
+          obra_id: string
+          ordem: number
+          responsavel: string
+        }
+        Insert: {
+          created_at?: string
+          fim?: string | null
+          id?: string
+          inicio?: string | null
+          nome: string
+          obra_id: string
+          ordem?: number
+          responsavel?: string
+        }
+        Update: {
+          created_at?: string
+          fim?: string | null
+          id?: string
+          inicio?: string | null
+          nome?: string
+          obra_id?: string
+          ordem?: number
+          responsavel?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "etapas_obra_id_fkey"
+            columns: ["obra_id"]
+            isOneToOne: false
+            referencedRelation: "obras"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      obras: {
+        Row: {
+          area: string
+          arquivada: boolean
+          created_at: string
+          created_by: string | null
+          custo_previsto: number
+          id: string
+          imagem_url: string | null
+          inicio: string | null
+          local: string
+          nome: string
+          previsao: string | null
+          responsavel: string
+          status: string
+          tipo: string
+        }
+        Insert: {
+          area?: string
+          arquivada?: boolean
+          created_at?: string
+          created_by?: string | null
+          custo_previsto?: number
+          id?: string
+          imagem_url?: string | null
+          inicio?: string | null
+          local?: string
+          nome: string
+          previsao?: string | null
+          responsavel?: string
+          status?: string
+          tipo?: string
+        }
+        Update: {
+          area?: string
+          arquivada?: boolean
+          created_at?: string
+          created_by?: string | null
+          custo_previsto?: number
+          id?: string
+          imagem_url?: string | null
+          inicio?: string | null
+          local?: string
+          nome?: string
+          previsao?: string | null
+          responsavel?: string
+          status?: string
+          tipo?: string
+        }
+        Relationships: []
+      }
+      profiles: {
+        Row: {
+          ativo: boolean
+          created_at: string
+          email: string
+          id: string
+          nome: string
+        }
+        Insert: {
+          ativo?: boolean
+          created_at?: string
+          email?: string
+          id: string
+          nome?: string
+        }
+        Update: {
+          ativo?: boolean
+          created_at?: string
+          email?: string
+          id?: string
+          nome?: string
+        }
+        Relationships: []
+      }
+      servicos: {
+        Row: {
+          created_at: string
+          etapa_id: string
+          fim: string | null
+          id: string
+          inicio: string | null
+          nome: string
+          ordem: number
+          progresso: number
+          quantidade: string
+          responsavel: string
+        }
+        Insert: {
+          created_at?: string
+          etapa_id: string
+          fim?: string | null
+          id?: string
+          inicio?: string | null
+          nome: string
+          ordem?: number
+          progresso?: number
+          quantidade?: string
+          responsavel?: string
+        }
+        Update: {
+          created_at?: string
+          etapa_id?: string
+          fim?: string | null
+          id?: string
+          inicio?: string | null
+          nome?: string
+          ordem?: number
+          progresso?: number
+          quantidade?: string
+          responsavel?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "servicos_etapa_id_fkey"
+            columns: ["etapa_id"]
+            isOneToOne: false
+            referencedRelation: "etapas"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      user_roles: {
+        Row: {
+          id: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Insert: {
+          id?: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Update: {
+          id?: string
+          role?: Database["public"]["Enums"]["app_role"]
+          user_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      admin_exists: { Args: never; Returns: boolean }
+      claim_first_admin: { Args: never; Returns: boolean }
+      has_role: {
+        Args: {
+          _role: Database["public"]["Enums"]["app_role"]
+          _user_id: string
+        }
+        Returns: boolean
+      }
+      is_team_member: { Args: { _user_id: string }; Returns: boolean }
     }
     Enums: {
-      [_ in never]: never
+      app_role: "admin" | "compras"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -150,6 +339,8 @@ export type CompositeTypes<
 
 export const Constants = {
   public: {
-    Enums: {},
+    Enums: {
+      app_role: ["admin", "compras"],
+    },
   },
 } as const
