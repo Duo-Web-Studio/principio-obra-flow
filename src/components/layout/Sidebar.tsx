@@ -19,6 +19,7 @@ import { cn } from "@/lib/utils";
 import { useDemo } from "@/lib/demo-store";
 import { useSession } from "@/routes/_authenticated/route";
 import { useSignOut } from "@/lib/use-sign-out";
+import { AUTH_DISABLED } from "@/lib/auth-config";
 import { LogOut } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
@@ -126,13 +127,13 @@ export function Sidebar() {
             </div>
           )}
         </div>
-        <button
+        {!AUTH_DISABLED && <button
           onClick={signOut}
           className={cn("flex h-9 items-center gap-2 rounded-xl px-3 text-xs font-medium text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-foreground", sidebarCollapsed && "justify-center px-0")}
           aria-label="Sair"
         >
           <LogOut className="size-4" />{!sidebarCollapsed && "Sair"}
-        </button>
+        </button>}
         <button
           onClick={toggleSidebar}
           className="mt-1 flex h-9 items-center justify-center gap-2 rounded-xl text-xs font-medium text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-foreground"

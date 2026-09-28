@@ -15,3 +15,4 @@
 - Obras/etapas/serviços are read/written with the browser client under RLS via `src/lib/obras-api.ts` (single `["obras"]` query, derived progress/status) — why: RLS enforces admin-only writes; no duplicate server layer.
 - Progress, previsto and status are computed from service dates/progress, never stored — why: single source of truth.
 - Materiais, Compras, Notas, Acompanhamento, Relatórios and Análise IA still use demo mocks until their phase.
+- Login temporarily disabled via `AUTH_DISABLED` in `src/lib/auth-config.ts` + tmp_anon_* RLS policies — why: user request during testing; revert both together.

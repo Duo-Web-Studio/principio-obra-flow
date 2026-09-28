@@ -14,6 +14,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { supabase } from "@/integrations/supabase/client";
 import { alterarUsuario, criarUsuario } from "@/lib/equipe.functions";
 import { useSignOut } from "@/lib/use-sign-out";
+import { AUTH_DISABLED } from "@/lib/auth-config";
 import { initialsOf, roleLabel } from "@/components/layout/Sidebar";
 import { useSession, type AppRole } from "./route";
 
@@ -64,18 +65,18 @@ function Page() {
           <div className="grid gap-1.5"><Label>Nome</Label><Input value={nome} onChange={(e) => setNome(e.target.value)} className="h-10 rounded-xl" /></div>
           <div className="mt-4 flex flex-wrap gap-2">
             <Button className="rounded-xl" onClick={salvarNome}>Salvar</Button>
-            <Button variant="outline" className="rounded-xl" onClick={signOut}><LogOut /> Sair</Button>
+            {!AUTH_DISABLED && <Button variant="outline" className="rounded-xl" onClick={signOut}><LogOut /> Sair</Button>}
           </div>
         </section>
-        <section className="surface p-6">
+        {!AUTH_DISABLED && <section className="surface p-6">
           <h3 className="mb-4 font-display text-lg font-bold">Alterar senha</h3>
           <div className="grid gap-4">
             <div className="grid gap-1.5"><Label>Senha atual</Label><Input type="password" autoComplete="current-password" value={senha.atual} onChange={(e) => setSenha({ ...senha, atual: e.target.value })} className="h-10 rounded-xl" /></div>
             <div className="grid gap-1.5"><Label>Nova senha</Label><Input type="password" autoComplete="new-password" value={senha.nova} onChange={(e) => setSenha({ ...senha, nova: e.target.value })} className="h-10 rounded-xl" /></div>
           </div>
           <Button className="mt-4 rounded-xl" onClick={trocarSenha}>Alterar senha</Button>
-        </section>
-        {session.role === "admin" && <Usuarios selfId={session.userId} />}
+        </section>}
+        {!AUTH_DISABLED && session.role === "admin" && <Usuarios selfId={session.userId} />}
       </div>
     </div>
   );

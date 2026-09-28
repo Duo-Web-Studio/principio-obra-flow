@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Toaster } from "@/components/ui/sonner";
+import { AUTH_DISABLED } from "@/lib/auth-config";
 
 export const Route = createFileRoute("/auth")({
   head: () => ({
@@ -30,6 +31,7 @@ function AuthPage() {
   const [form, setForm] = useState({ nome: "", email: "", senha: "" });
 
   useEffect(() => {
+    if (AUTH_DISABLED) { navigate({ to: "/", replace: true }); return; }
     supabase.auth.getUser().then(({ data }) => {
       if (data.user) navigate({ to: "/", replace: true });
     });
