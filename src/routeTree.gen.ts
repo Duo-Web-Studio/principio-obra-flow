@@ -26,6 +26,7 @@ import { Route as AuthenticatedAnaliseIaNovaRouteImport } from './routes/_authen
 import { Route as AuthenticatedComprasNotasIndexRouteImport } from './routes/_authenticated/compras-notas.index'
 import { Route as AuthenticatedObrasIndexRouteImport } from './routes/_authenticated/obras.index'
 import { Route as AuthenticatedObrasIdRouteImport } from './routes/_authenticated/obras.$id'
+import { Route as AuthenticatedAnaliseIaProjetoIdRouteImport } from './routes/_authenticated/analise-ia.projeto.$id'
 import { Route as AuthenticatedComprasNotasCompraCompraIdRouteImport } from './routes/_authenticated/compras-notas.compra.$compraId'
 import { Route as AuthenticatedComprasNotasFornecedorFornecedorIdRouteImport } from './routes/_authenticated/compras-notas.fornecedor.$fornecedorId'
 import { Route as AuthenticatedComprasNotasObraObraIdRouteImport } from './routes/_authenticated/compras-notas.obra.$obraId'
@@ -122,6 +123,12 @@ const AuthenticatedObrasIdRoute = AuthenticatedObrasIdRouteImport.update({
   path: '/obras/$id',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedAnaliseIaProjetoIdRoute =
+  AuthenticatedAnaliseIaProjetoIdRouteImport.update({
+    id: '/analise-ia/projeto/$id',
+    path: '/analise-ia/projeto/$id',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedComprasNotasCompraCompraIdRoute =
   AuthenticatedComprasNotasCompraCompraIdRouteImport.update({
     id: '/compras-notas/compra/$compraId',
@@ -170,6 +177,7 @@ export interface FileRoutesByFullPath {
   '/analise-ia/': typeof AuthenticatedAnaliseIaIndexRoute
   '/compras-notas/': typeof AuthenticatedComprasNotasIndexRoute
   '/obras/': typeof AuthenticatedObrasIndexRoute
+  '/analise-ia/projeto/$id': typeof AuthenticatedAnaliseIaProjetoIdRoute
   '/compras-notas/compra/$compraId': typeof AuthenticatedComprasNotasCompraCompraIdRoute
   '/compras-notas/fornecedor/$fornecedorId': typeof AuthenticatedComprasNotasFornecedorFornecedorIdRoute
   '/compras-notas/obra/$obraId': typeof AuthenticatedComprasNotasObraObraIdRoute
@@ -193,6 +201,7 @@ export interface FileRoutesByTo {
   '/analise-ia': typeof AuthenticatedAnaliseIaIndexRoute
   '/compras-notas': typeof AuthenticatedComprasNotasIndexRoute
   '/obras': typeof AuthenticatedObrasIndexRoute
+  '/analise-ia/projeto/$id': typeof AuthenticatedAnaliseIaProjetoIdRoute
   '/compras-notas/compra/$compraId': typeof AuthenticatedComprasNotasCompraCompraIdRoute
   '/compras-notas/fornecedor/$fornecedorId': typeof AuthenticatedComprasNotasFornecedorFornecedorIdRoute
   '/compras-notas/obra/$obraId': typeof AuthenticatedComprasNotasObraObraIdRoute
@@ -218,6 +227,7 @@ export interface FileRoutesById {
   '/_authenticated/analise-ia/': typeof AuthenticatedAnaliseIaIndexRoute
   '/_authenticated/compras-notas/': typeof AuthenticatedComprasNotasIndexRoute
   '/_authenticated/obras/': typeof AuthenticatedObrasIndexRoute
+  '/_authenticated/analise-ia/projeto/$id': typeof AuthenticatedAnaliseIaProjetoIdRoute
   '/_authenticated/compras-notas/compra/$compraId': typeof AuthenticatedComprasNotasCompraCompraIdRoute
   '/_authenticated/compras-notas/fornecedor/$fornecedorId': typeof AuthenticatedComprasNotasFornecedorFornecedorIdRoute
   '/_authenticated/compras-notas/obra/$obraId': typeof AuthenticatedComprasNotasObraObraIdRoute
@@ -243,6 +253,7 @@ export interface FileRouteTypes {
     | '/analise-ia/'
     | '/compras-notas/'
     | '/obras/'
+    | '/analise-ia/projeto/$id'
     | '/compras-notas/compra/$compraId'
     | '/compras-notas/fornecedor/$fornecedorId'
     | '/compras-notas/obra/$obraId'
@@ -266,6 +277,7 @@ export interface FileRouteTypes {
     | '/analise-ia'
     | '/compras-notas'
     | '/obras'
+    | '/analise-ia/projeto/$id'
     | '/compras-notas/compra/$compraId'
     | '/compras-notas/fornecedor/$fornecedorId'
     | '/compras-notas/obra/$obraId'
@@ -290,6 +302,7 @@ export interface FileRouteTypes {
     | '/_authenticated/analise-ia/'
     | '/_authenticated/compras-notas/'
     | '/_authenticated/obras/'
+    | '/_authenticated/analise-ia/projeto/$id'
     | '/_authenticated/compras-notas/compra/$compraId'
     | '/_authenticated/compras-notas/fornecedor/$fornecedorId'
     | '/_authenticated/compras-notas/obra/$obraId'
@@ -424,6 +437,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedObrasIdRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/analise-ia/projeto/$id': {
+      id: '/_authenticated/analise-ia/projeto/$id'
+      path: '/analise-ia/projeto/$id'
+      fullPath: '/analise-ia/projeto/$id'
+      preLoaderRoute: typeof AuthenticatedAnaliseIaProjetoIdRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/compras-notas/compra/$compraId': {
       id: '/_authenticated/compras-notas/compra/$compraId'
       path: '/compras-notas/compra/$compraId'
@@ -477,6 +497,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedAnaliseIaIndexRoute: typeof AuthenticatedAnaliseIaIndexRoute
   AuthenticatedComprasNotasIndexRoute: typeof AuthenticatedComprasNotasIndexRoute
   AuthenticatedObrasIndexRoute: typeof AuthenticatedObrasIndexRoute
+  AuthenticatedAnaliseIaProjetoIdRoute: typeof AuthenticatedAnaliseIaProjetoIdRoute
   AuthenticatedComprasNotasCompraCompraIdRoute: typeof AuthenticatedComprasNotasCompraCompraIdRoute
   AuthenticatedComprasNotasFornecedorFornecedorIdRoute: typeof AuthenticatedComprasNotasFornecedorFornecedorIdRoute
   AuthenticatedComprasNotasObraObraIdRoute: typeof AuthenticatedComprasNotasObraObraIdRoute
@@ -499,6 +520,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAnaliseIaIndexRoute: AuthenticatedAnaliseIaIndexRoute,
   AuthenticatedComprasNotasIndexRoute: AuthenticatedComprasNotasIndexRoute,
   AuthenticatedObrasIndexRoute: AuthenticatedObrasIndexRoute,
+  AuthenticatedAnaliseIaProjetoIdRoute: AuthenticatedAnaliseIaProjetoIdRoute,
   AuthenticatedComprasNotasCompraCompraIdRoute:
     AuthenticatedComprasNotasCompraCompraIdRoute,
   AuthenticatedComprasNotasFornecedorFornecedorIdRoute:
