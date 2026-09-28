@@ -1,14 +1,16 @@
 import { useState } from "react";
-import { createFileRoute } from "@tanstack/react-router";
-import { Plus } from "lucide-react";
-import { toast } from "sonner";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { useSuspenseQuery } from "@tanstack/react-query";
+import { motion } from "motion/react";
+import { Building2, CalendarDays, MapPin, Plus, UserRound } from "lucide-react";
 import { PageHeader } from "@/components/layout/PageHeader";
-import { ProjectCard } from "@/components/features/ProjectCard";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { useDemo } from "@/lib/demo-store";
+import { Switch } from "@/components/ui/switch";
+import { StatusBadge } from "@/components/shared/StatusBadge";
+import { ProgressBar } from "@/components/shared/ProgressBar";
+import { ObraFormDialog } from "@/components/obras/ObraFormDialog";
+import { fmtDate, obrasQuery, type ObraView } from "@/lib/obras-api";
+import { useSession } from "./route";
 
 export const Route = createFileRoute("/_authenticated/obras/")({
   head: () => ({
@@ -19,80 +21,77 @@ export const Route = createFileRoute("/_authenticated/obras/")({
       { property: "og:description", content: "Portfólio de obras em andamento e concluídas." },
     ],
   }),
+  loader: ({ context }) => context.queryClient.ensureQueryData(obrasQuery),
+  errorComponent: ({ error }) => <div role="alert" className="surface p-6 text-sm">{error.message}</div>,
+  notFoundComponent: () => <div className="surface p-6 text-sm">Nada encontrado.</div>,
   component: Page,
 });
 
 function Page() {
-  const { obras, addObra } = useDemo();
+  const { data: obras } = useSuspenseQuery(obrasQuery);
+  const isAdmin = useSession().role === "admin";
+  const navigate = useNavigate();
   const [open, setOpen] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [form, setForm] = useState({ nome: "", local: "", area: "", inicio: "", previsao: "", responsavel: "Eng. Carlos Mendes" });
-
-  const submit = () => {
-    if (!form.nome || !form.local) {
-      toast.error("Informe ao menos o nome e o local da obra.");
-      return;
-    }
-    setSaving(true);
-    setTimeout(() => {
-      addObra({ ...form, tipo: "Edifício Residencial", area: form.area || "—", inicio: form.inicio || "—", previsao: form.previsao || "—" });
-      setSaving(false);
-      setOpen(false);
-      setForm({ nome: "", local: "", area: "", inicio: "", previsao: "", responsavel: "Eng. Carlos Mendes" });
-      toast.success("Obra criada.", { description: `${form.nome} foi adicionada ao portfólio.` });
-    }, 700);
-  };
+  const [showArch, setShowArch] = useState(false);
+  const list = obras.filter((o) => showArch || !o.arquivada);
+  const archived = obras.filter((o) => o.arquivada).length;
 
   return (
     <div>
       <PageHeader
         title="Obras"
         description="Portfólio de obras da Princípio Construtora."
-        actions={
-          <Button className="rounded-xl" onClick={() => setOpen(true)}>
-            <Plus /> Nova obra
-          </Button>
-        }
+        actions={isAdmin && <Button className="rounded-xl" onClick={() => setOpen(true)}><Plus /> Nova obra</Button>}
       />
-      <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
-        {obras.map((o, i) => (
-          <ProjectCard key={o.id} obra={o} delay={i * 0.06} />
-        ))}
-      </div>
-
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="rounded-2xl sm:max-w-lg">
-          <DialogHeader>
-            <DialogTitle className="font-display text-2xl">Nova obra</DialogTitle>
-            <DialogDescription>Cadastre as informações básicas. Você poderá adicionar projetos e etapas em seguida.</DialogDescription>
-          </DialogHeader>
-          <div className="grid gap-4 py-2">
-            <Field label="Nome da obra" value={form.nome} onChange={(v) => setForm({ ...form, nome: v })} placeholder="Ex.: Residencial Jardim das Acácias" />
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Local" value={form.local} onChange={(v) => setForm({ ...form, local: v })} placeholder="Cidade - UF" />
-              <Field label="Área construída" value={form.area} onChange={(v) => setForm({ ...form, area: v })} placeholder="Ex.: 3.200 m²" />
-            </div>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Data de início" value={form.inicio} onChange={(v) => setForm({ ...form, inicio: v })} placeholder="DD/MM/AAAA" />
-              <Field label="Previsão de entrega" value={form.previsao} onChange={(v) => setForm({ ...form, previsao: v })} placeholder="DD/MM/AAAA" />
-            </div>
-            <Field label="Responsável" value={form.responsavel} onChange={(v) => setForm({ ...form, responsavel: v })} />
-          </div>
-          <DialogFooter>
-            <Button variant="ghost" className="rounded-xl" onClick={() => setOpen(false)}>Cancelar</Button>
-            <Button className="rounded-xl" onClick={submit} disabled={saving}>{saving ? "Criando..." : "Criar obra"}</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      {archived > 0 && (
+        <label className="mb-4 flex items-center gap-2 text-sm text-muted-foreground">
+          <Switch checked={showArch} onCheckedChange={setShowArch} /> Mostrar arquivadas ({archived})
+        </label>
+      )}
+      {!list.length ? (
+        <div className="surface flex flex-col items-center gap-3 py-20 text-center">
+          <Building2 className="size-8 text-muted-foreground" />
+          <p className="font-display text-2xl font-bold">Nenhuma obra ainda</p>
+          <p className="text-sm text-muted-foreground">Cadastre a primeira obra para começar a planejar etapas e cronograma.</p>
+          {isAdmin && <Button className="mt-2 rounded-xl" onClick={() => setOpen(true)}><Plus /> Cadastrar primeira obra</Button>}
+        </div>
+      ) : (
+        <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+          {list.map((o, i) => <ObraCard key={o.id} obra={o} delay={i * 0.05} />)}
+        </div>
+      )}
+      <ObraFormDialog open={open} onOpenChange={setOpen} onCreated={(id) => navigate({ to: "/obras/$id", params: { id } })} />
     </div>
   );
 }
 
-function Field({ label, value, onChange, placeholder }: { label: string; value: string; onChange: (v: string) => void; placeholder?: string }) {
+function ObraCard({ obra, delay }: { obra: ObraView; delay: number }) {
   return (
-    <div className="grid gap-1.5">
-      <Label className="text-xs text-muted-foreground">{label}</Label>
-      <Input value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} className="h-10 rounded-xl" />
-    </div>
+    <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35, delay }}>
+      <Link to="/obras/$id" params={{ id: obra.id }} className="surface surface-hover group block overflow-hidden">
+        <div className="relative aspect-[16/9] overflow-hidden bg-concrete">
+          {obra.imagem ? (
+            <img src={obra.imagem} alt={`Foto da obra ${obra.nome}`} loading="lazy" className="size-full object-cover transition-transform duration-500 group-hover:scale-[1.03]" />
+          ) : (
+            <div className="grid size-full place-items-center"><Building2 className="size-10 text-muted-foreground/50" /></div>
+          )}
+          <div className="absolute left-3 top-3 flex gap-1.5">
+            <StatusBadge status={obra.arquivada ? "Arquivada" : obra.status} className="bg-card/90 backdrop-blur" />
+          </div>
+          <div className="absolute bottom-3 right-3 rounded-xl bg-card/90 px-2.5 py-1.5 backdrop-blur">
+            <span className="kpi text-2xl text-foreground">{obra.progresso}%</span>
+          </div>
+        </div>
+        <div className="p-5">
+          <h3 className="font-display text-xl font-bold leading-tight">{obra.nome}</h3>
+          <p className="mt-0.5 flex items-center gap-1 text-sm text-muted-foreground"><MapPin className="size-3.5" />{obra.local || "—"}</p>
+          <ProgressBar value={obra.progresso} className="mt-4" />
+          <div className="mt-4 grid grid-cols-2 gap-3 text-xs">
+            <div className="flex items-center gap-1.5 text-muted-foreground"><CalendarDays className="size-3.5" /><span>Entrega {fmtDate(obra.previsao)}</span></div>
+            <div className="flex items-center gap-1.5 truncate text-muted-foreground"><UserRound className="size-3.5 shrink-0" /><span className="truncate">{obra.responsavel || "—"}</span></div>
+          </div>
+        </div>
+      </Link>
+    </motion.div>
   );
 }

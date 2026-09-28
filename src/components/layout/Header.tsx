@@ -1,7 +1,7 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import { Bell, ChevronRight, Search } from "lucide-react";
 import { useDemo } from "@/lib/demo-store";
-import { notificacoes } from "@/data/mock";
+const notificacoes: { id: string; titulo: string; detalhe: string; tempo: string; lida: boolean }[] = [];
 import { useQuery } from "@tanstack/react-query";
 import { useSession } from "@/routes/_authenticated/route";
 import { initialsOf, roleLabel } from "./Sidebar";
