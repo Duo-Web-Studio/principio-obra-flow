@@ -2,6 +2,7 @@ import { createFileRoute, Outlet, redirect, getRouteApi } from "@tanstack/react-
 import { supabase } from "@/integrations/supabase/client";
 import { AppShell } from "@/components/layout/AppShell";
 import { Button } from "@/components/ui/button";
+import { AUTH_DISABLED } from "@/lib/auth-config";
 
 export type AppRole = "admin" | "compras";
 
@@ -18,6 +19,10 @@ const COMPRAS_ALLOWED = ["/compras", "/configuracoes"];
 export const Route = createFileRoute("/_authenticated")({
   ssr: false,
   beforeLoad: async ({ location }) => {
+    if (AUTH_DISABLED) {
+      const session: SessionInfo = { userId: "", email: "", nome: "Visitante", role: "admin", ativo: true };
+      return { session };
+    }
     const { data, error } = await supabase.auth.getUser();
     if (error || !data.user) throw redirect({ to: "/auth" });
     const user = data.user;
