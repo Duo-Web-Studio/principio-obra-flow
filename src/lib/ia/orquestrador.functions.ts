@@ -104,7 +104,7 @@ export const executarPasso = createServerFn({ method: "POST" })
     if (fim) {
       await db.from("analise_versoes").update({ status: "revisao" }).eq("id", versao.id);
       await db.from("analises").update({ status: "revisao" }).eq("id", versao.analise_id);
-    } else if (travado || (valores.includes("erro") && prontas.length === 0)) {
+    } else if (travado || (valores.some((s) => s === "erro") && prontas.length === 0)) {
       await db.from("analise_versoes").update({ status: "erro" }).eq("id", versao.id);
       await db.from("analises").update({ status: "erro" }).eq("id", versao.analise_id);
     }
