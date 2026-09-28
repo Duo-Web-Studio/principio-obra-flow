@@ -5,7 +5,7 @@ import { PageHeader } from "@/components/layout/PageHeader";
 import { ComprasBoard } from "@/components/features/ComprasBoard";
 import { Button } from "@/components/ui/button";
 
-export const Route = createFileRoute("/compras")({
+export const Route = createFileRoute("/_authenticated/compras")({
   head: () => ({
     meta: [
       { title: "Planejamento de compras — Princípio Gestão de Obras" },

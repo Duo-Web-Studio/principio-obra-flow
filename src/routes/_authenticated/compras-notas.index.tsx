@@ -30,7 +30,7 @@ import {
 import { formatBRL } from "@/data/mock";
 import type { Invoice } from "@/types/compras";
 
-export const Route = createFileRoute("/compras-notas/")({
+export const Route = createFileRoute("/_authenticated/compras-notas/")({
   head: () => ({
     meta: [
       { title: "Notas fiscais e compras — Princípio Gestão de Obras" },

@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useDemo } from "@/lib/demo-store";
 
-export const Route = createFileRoute("/obras/")({
+export const Route = createFileRoute("/_authenticated/obras/")({
   head: () => ({
     meta: [
       { title: "Obras — Princípio Gestão de Obras" },

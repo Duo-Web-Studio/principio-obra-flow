@@ -19,7 +19,7 @@ type Tab = "visao-geral" | "projetos" | "etapas" | "cronograma" | "materiais" | 
 const TABS: Tab[] = ["visao-geral", "projetos", "etapas", "cronograma", "materiais", "compras"];
 const LABELS: Record<Tab, string> = { "visao-geral": "Visão geral", projetos: "Projetos", etapas: "Etapas", cronograma: "Cronograma", materiais: "Materiais", compras: "Compras" };
 
-export const Route = createFileRoute("/obras/$id")({
+export const Route = createFileRoute("/_authenticated/obras/$id")({
   validateSearch: (search: Record<string, unknown>): { tab?: Tab } => {
     const t = search["tab"];
     return typeof t === "string" && TABS.includes(t as Tab) ? { tab: t as Tab } : {};

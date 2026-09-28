@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { StageList } from "@/components/features/StageList";
 
-export const Route = createFileRoute("/etapas")({
+export const Route = createFileRoute("/_authenticated/etapas")({
   validateSearch: (search: Record<string, unknown>): { etapa?: string } =>
     typeof search["etapa"] === "string" ? { etapa: search["etapa"] } : {},
   head: () => ({

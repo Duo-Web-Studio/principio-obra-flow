@@ -17,7 +17,7 @@ import { cn } from "@/lib/utils";
 type Tab = "resumo" | "materiais" | "execucao";
 const TABS: Tab[] = ["resumo", "materiais", "execucao"];
 
-export const Route = createFileRoute("/obras/$id_/etapas/$etapaId/$servicoId")({
+export const Route = createFileRoute("/_authenticated/obras/$id_/etapas/$etapaId/$servicoId")({
   validateSearch: (search: Record<string, unknown>): { tab?: Tab } => {
     const t = search["tab"];
     return typeof t === "string" && TABS.includes(t as Tab) ? { tab: t as Tab } : {};

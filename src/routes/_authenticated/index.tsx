@@ -10,7 +10,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { useDemo } from "@/lib/demo-store";
 import { formatBRL, proximasEtapas } from "@/data/mock";
 
-export const Route = createFileRoute("/")({
+export const Route = createFileRoute("/_authenticated/")({
   head: () => ({
     meta: [
       { title: "Visão Geral — Princípio Gestão de Obras" },

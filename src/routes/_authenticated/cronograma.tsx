@@ -11,7 +11,7 @@ import { useDemo } from "@/lib/demo-store";
 import { formatBRL } from "@/data/mock";
 import { cn } from "@/lib/utils";
 
-export const Route = createFileRoute("/cronograma")({
+export const Route = createFileRoute("/_authenticated/cronograma")({
   head: () => ({
     meta: [
       { title: "Cronograma — Princípio Gestão de Obras" },

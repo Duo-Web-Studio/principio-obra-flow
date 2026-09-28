@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { currentUser } from "@/data/mock";
 import { toast } from "sonner";
 
-export const Route = createFileRoute("/configuracoes")({
+export const Route = createFileRoute("/_authenticated/configuracoes")({
   head: () => ({
     meta: [
       { title: "Configurações — Princípio" },

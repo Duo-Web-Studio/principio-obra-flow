@@ -14,7 +14,7 @@ import { useCompras } from "@/lib/compras-store";
 import { comprasProjects, sectors, supplierName } from "@/data/compras-mock";
 import { formatBRL } from "@/data/mock";
 
-export const Route = createFileRoute("/compras-notas/obra/$obraId")({
+export const Route = createFileRoute("/_authenticated/compras-notas/obra/$obraId")({
   head: () => ({
     meta: [
       { title: "Arquivo de compras da obra — Princípio Gestão de Obras" },

@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { MateriaisPanel } from "@/components/features/MateriaisPanel";
 
-export const Route = createFileRoute("/materiais")({
+export const Route = createFileRoute("/_authenticated/materiais")({
   head: () => ({
     meta: [
       { title: "Planejamento de materiais — Princípio Gestão de Obras" },

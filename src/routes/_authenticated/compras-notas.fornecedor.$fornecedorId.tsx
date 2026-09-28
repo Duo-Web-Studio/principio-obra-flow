@@ -10,7 +10,7 @@ import { useCompras } from "@/lib/compras-store";
 import { projectName, suppliers } from "@/data/compras-mock";
 import { formatBRL } from "@/data/mock";
 
-export const Route = createFileRoute("/compras-notas/fornecedor/$fornecedorId")({
+export const Route = createFileRoute("/_authenticated/compras-notas/fornecedor/$fornecedorId")({
   head: () => ({
     meta: [
       { title: "Histórico do fornecedor — Princípio Gestão de Obras" },

@@ -12,7 +12,7 @@ import { useCompras } from "@/lib/compras-store";
 import { categoryName, costCenterLabel, formatDate, projectName, sectorName, supplierName, suppliers } from "@/data/compras-mock";
 import { formatBRL } from "@/data/mock";
 
-export const Route = createFileRoute("/compras-notas/compra/$compraId")({
+export const Route = createFileRoute("/_authenticated/compras-notas/compra/$compraId")({
   head: () => ({
     meta: [
       { title: "Detalhes da compra — Princípio Gestão de Obras" },
