@@ -69,7 +69,7 @@ export const executarPasso = createServerFn({ method: "POST" })
     const { data: tarefas } = await db.from("agente_tarefas").select("*").eq("versao_id", data.versaoId);
     const lista = tarefas ?? [];
     const ok = (s: string) => s === "concluido" || s === "ignorado";
-    const status = new Map(lista.map((t) => [t.agente, t.status]));
+    const status = new Map<string, string>(lista.map((t) => [t.agente, t.status]));
     const saidas: Record<string, unknown> = Object.fromEntries(lista.filter((t) => ok(t.status)).map((t) => [t.agente, t.saida]));
 
     const agora = Date.now();

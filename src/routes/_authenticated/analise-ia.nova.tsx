@@ -56,7 +56,7 @@ function Page() {
   const temPdf = arquivos.some((a) => !isDwg(a.file.name));
 
   const analisar = async () => {
-    if (!obraId) return toast.error("Selecione a obra.");
+    if (!obraId) { toast.error("Selecione a obra."); return; }
     try {
       const obra = obras.find((o) => o.id === obraId);
       const id = await criarAnalise(obraId, nome || `Análise ${obra?.nome ?? ""}`.trim(), arquivos, setEnviando);

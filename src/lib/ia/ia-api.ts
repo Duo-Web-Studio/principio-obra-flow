@@ -11,9 +11,9 @@ export type Fonte = Tables<"modelo_fontes">;
 export type Elemento = Tables<"modelo_elementos"> & { modelo_fontes: Fonte[] };
 export type Pendencia = Tables<"analise_pendencias">;
 
-function ok<T>(r: { data: T; error: { message: string } | null }): T {
+function ok<T>(r: { data: T; error: { message: string } | null }): NonNullable<T> {
   if (r.error) throw new Error(r.error.message);
-  return r.data;
+  return r.data as NonNullable<T>;
 }
 
 export const analisesQuery = queryOptions({
