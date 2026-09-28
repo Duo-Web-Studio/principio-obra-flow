@@ -1,7 +1,11 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import { Bell, ChevronRight, Search } from "lucide-react";
 import { useDemo } from "@/lib/demo-store";
-import { currentUser, notificacoes } from "@/data/mock";
+import { notificacoes } from "@/data/mock";
+import { useQuery } from "@tanstack/react-query";
+import { useSession } from "@/routes/_authenticated/route";
+import { initialsOf, roleLabel } from "./Sidebar";
+import { obrasQuery } from "@/lib/obras-api";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
 
@@ -19,6 +23,8 @@ const titles: Record<string, string> = {
 
 export function Header() {
   const { setSearchOpen } = useDemo();
+  const session = useSession();
+  const { data: obrasData } = useQuery({ ...obrasQuery, enabled: session.role === "admin" });
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const segments = pathname.split("/").filter(Boolean);
   const rootKey = "/" + (segments[0] ?? "");
@@ -35,7 +41,7 @@ export function Header() {
         {segments[0] === "obras" && segments[1] && (
           <div className="hidden items-center gap-1 text-xs text-muted-foreground sm:flex">
             <ChevronRight className="size-3.5" />
-            <span className="truncate">{segments[1] === "residencial-aurora" ? "Residencial Aurora" : segments[1] === "edificio-horizonte" ? "Edifício Horizonte" : segments[1] === "casa-vale-verde" ? "Casa Vale Verde" : "Obra"}</span>
+            <span className="truncate">{obrasData?.find((o) => o.id === segments[1])?.nome ?? "Obra"}</span>
             {segments[2] === "etapas" && <><ChevronRight className="size-3.5" /><span>Etapa</span></>}
           </div>
         )}
@@ -78,10 +84,10 @@ export function Header() {
       </Popover>
 
       <Link to="/configuracoes" className="flex items-center gap-2.5 rounded-xl py-1 pl-1 pr-2 transition-colors hover:bg-accent">
-        <div className="grid size-8 place-items-center rounded-full bg-graphite text-xs font-semibold text-primary-foreground">{currentUser.initials}</div>
+        <div className="grid size-8 place-items-center rounded-full bg-graphite text-xs font-semibold text-primary-foreground">{initialsOf(session.nome)}</div>
         <div className="hidden leading-tight lg:block">
-          <p className="text-sm font-medium text-foreground">{currentUser.name}</p>
-          <p className="text-[11px] text-muted-foreground">{currentUser.role}</p>
+          <p className="text-sm font-medium text-foreground">{session.nome}</p>
+          <p className="text-[11px] text-muted-foreground">{roleLabel(session.role)}</p>
         </div>
       </Link>
     </header>

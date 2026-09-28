@@ -9,6 +9,9 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
+import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
+import { Route as AuthRouteImport } from './routes/auth'
+import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as AuthenticatedIndexRouteImport } from './routes/_authenticated/index'
 import { Route as AuthenticatedAcompanhamentoRouteImport } from './routes/_authenticated/acompanhamento'
 import { Route as AuthenticatedComprasRouteImport } from './routes/_authenticated/compras'
@@ -29,114 +32,131 @@ import { Route as AuthenticatedComprasNotasObraObraIdRouteImport } from './route
 import { Route as AuthenticatedComprasNotasObraObraIdSetorSetorIdRouteImport } from './routes/_authenticated/compras-notas.obra.$obraId_.setor.$setorId'
 import { Route as AuthenticatedObrasIdEtapasEtapaIdServicoIdRouteImport } from './routes/_authenticated/obras.$id_.etapas.$etapaId.$servicoId'
 
-const AuthenticatedIndexRoute = AuthenticatedIndexRouteImport.update({
-  id: '/_authenticated/',
-  path: '/',
+const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
+  id: '/_authenticated',
   getParentRoute: () => rootRouteImport,
+} as any)
+const AuthRoute = AuthRouteImport.update({
+  id: '/auth',
+  path: '/auth',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ResetPasswordRoute = ResetPasswordRouteImport.update({
+  id: '/reset-password',
+  path: '/reset-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthenticatedIndexRoute = AuthenticatedIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedAcompanhamentoRoute =
   AuthenticatedAcompanhamentoRouteImport.update({
-    id: '/_authenticated/acompanhamento',
+    id: '/acompanhamento',
     path: '/acompanhamento',
-    getParentRoute: () => rootRouteImport,
+    getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedComprasRoute = AuthenticatedComprasRouteImport.update({
-  id: '/_authenticated/compras',
+  id: '/compras',
   path: '/compras',
-  getParentRoute: () => rootRouteImport,
+  getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedConfiguracoesRoute =
   AuthenticatedConfiguracoesRouteImport.update({
-    id: '/_authenticated/configuracoes',
+    id: '/configuracoes',
     path: '/configuracoes',
-    getParentRoute: () => rootRouteImport,
+    getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedCronogramaRoute = AuthenticatedCronogramaRouteImport.update({
-  id: '/_authenticated/cronograma',
+  id: '/cronograma',
   path: '/cronograma',
-  getParentRoute: () => rootRouteImport,
+  getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedEtapasRoute = AuthenticatedEtapasRouteImport.update({
-  id: '/_authenticated/etapas',
+  id: '/etapas',
   path: '/etapas',
-  getParentRoute: () => rootRouteImport,
+  getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedMateriaisRoute = AuthenticatedMateriaisRouteImport.update({
-  id: '/_authenticated/materiais',
+  id: '/materiais',
   path: '/materiais',
-  getParentRoute: () => rootRouteImport,
+  getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedRelatoriosRoute = AuthenticatedRelatoriosRouteImport.update({
-  id: '/_authenticated/relatorios',
+  id: '/relatorios',
   path: '/relatorios',
-  getParentRoute: () => rootRouteImport,
+  getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedAnaliseIaIndexRoute =
   AuthenticatedAnaliseIaIndexRouteImport.update({
-    id: '/_authenticated/analise-ia/',
+    id: '/analise-ia/',
     path: '/analise-ia/',
-    getParentRoute: () => rootRouteImport,
+    getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedAnaliseIaAnaliseIdRoute =
   AuthenticatedAnaliseIaAnaliseIdRouteImport.update({
-    id: '/_authenticated/analise-ia/$analiseId',
+    id: '/analise-ia/$analiseId',
     path: '/analise-ia/$analiseId',
-    getParentRoute: () => rootRouteImport,
+    getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedAnaliseIaNovaRoute =
   AuthenticatedAnaliseIaNovaRouteImport.update({
-    id: '/_authenticated/analise-ia/nova',
+    id: '/analise-ia/nova',
     path: '/analise-ia/nova',
-    getParentRoute: () => rootRouteImport,
+    getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedComprasNotasIndexRoute =
   AuthenticatedComprasNotasIndexRouteImport.update({
-    id: '/_authenticated/compras-notas/',
+    id: '/compras-notas/',
     path: '/compras-notas/',
-    getParentRoute: () => rootRouteImport,
+    getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedObrasIndexRoute = AuthenticatedObrasIndexRouteImport.update({
-  id: '/_authenticated/obras/',
+  id: '/obras/',
   path: '/obras/',
-  getParentRoute: () => rootRouteImport,
+  getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedObrasIdRoute = AuthenticatedObrasIdRouteImport.update({
-  id: '/_authenticated/obras/$id',
+  id: '/obras/$id',
   path: '/obras/$id',
-  getParentRoute: () => rootRouteImport,
+  getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedComprasNotasCompraCompraIdRoute =
   AuthenticatedComprasNotasCompraCompraIdRouteImport.update({
-    id: '/_authenticated/compras-notas/compra/$compraId',
+    id: '/compras-notas/compra/$compraId',
     path: '/compras-notas/compra/$compraId',
-    getParentRoute: () => rootRouteImport,
+    getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedComprasNotasFornecedorFornecedorIdRoute =
   AuthenticatedComprasNotasFornecedorFornecedorIdRouteImport.update({
-    id: '/_authenticated/compras-notas/fornecedor/$fornecedorId',
+    id: '/compras-notas/fornecedor/$fornecedorId',
     path: '/compras-notas/fornecedor/$fornecedorId',
-    getParentRoute: () => rootRouteImport,
+    getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedComprasNotasObraObraIdRoute =
   AuthenticatedComprasNotasObraObraIdRouteImport.update({
-    id: '/_authenticated/compras-notas/obra/$obraId',
+    id: '/compras-notas/obra/$obraId',
     path: '/compras-notas/obra/$obraId',
-    getParentRoute: () => rootRouteImport,
+    getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedComprasNotasObraObraIdSetorSetorIdRoute =
   AuthenticatedComprasNotasObraObraIdSetorSetorIdRouteImport.update({
-    id: '/_authenticated/compras-notas/obra/$obraId_/setor/$setorId',
+    id: '/compras-notas/obra/$obraId_/setor/$setorId',
     path: '/compras-notas/obra/$obraId/setor/$setorId',
-    getParentRoute: () => rootRouteImport,
+    getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedObrasIdEtapasEtapaIdServicoIdRoute =
   AuthenticatedObrasIdEtapasEtapaIdServicoIdRouteImport.update({
-    id: '/_authenticated/obras/$id_/etapas/$etapaId/$servicoId',
+    id: '/obras/$id_/etapas/$etapaId/$servicoId',
     path: '/obras/$id/etapas/$etapaId/$servicoId',
-    getParentRoute: () => rootRouteImport,
+    getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 
 export interface FileRoutesByFullPath {
+  '/': typeof AuthenticatedIndexRoute
+  '/auth': typeof AuthRoute
+  '/reset-password': typeof ResetPasswordRoute
   '/acompanhamento': typeof AuthenticatedAcompanhamentoRoute
   '/compras': typeof AuthenticatedComprasRoute
   '/configuracoes': typeof AuthenticatedConfiguracoesRoute
@@ -144,7 +164,6 @@ export interface FileRoutesByFullPath {
   '/etapas': typeof AuthenticatedEtapasRoute
   '/materiais': typeof AuthenticatedMateriaisRoute
   '/relatorios': typeof AuthenticatedRelatoriosRoute
-  '/': typeof AuthenticatedIndexRoute
   '/analise-ia/$analiseId': typeof AuthenticatedAnaliseIaAnaliseIdRoute
   '/analise-ia/nova': typeof AuthenticatedAnaliseIaNovaRoute
   '/obras/$id': typeof AuthenticatedObrasIdRoute
@@ -158,6 +177,8 @@ export interface FileRoutesByFullPath {
   '/obras/$id/etapas/$etapaId/$servicoId': typeof AuthenticatedObrasIdEtapasEtapaIdServicoIdRoute
 }
 export interface FileRoutesByTo {
+  '/auth': typeof AuthRoute
+  '/reset-password': typeof ResetPasswordRoute
   '/acompanhamento': typeof AuthenticatedAcompanhamentoRoute
   '/compras': typeof AuthenticatedComprasRoute
   '/configuracoes': typeof AuthenticatedConfiguracoesRoute
@@ -180,6 +201,9 @@ export interface FileRoutesByTo {
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
+  '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
+  '/auth': typeof AuthRoute
+  '/reset-password': typeof ResetPasswordRoute
   '/_authenticated/acompanhamento': typeof AuthenticatedAcompanhamentoRoute
   '/_authenticated/compras': typeof AuthenticatedComprasRoute
   '/_authenticated/configuracoes': typeof AuthenticatedConfiguracoesRoute
@@ -203,6 +227,9 @@ export interface FileRoutesById {
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
+    | '/'
+    | '/auth'
+    | '/reset-password'
     | '/acompanhamento'
     | '/compras'
     | '/configuracoes'
@@ -210,7 +237,6 @@ export interface FileRouteTypes {
     | '/etapas'
     | '/materiais'
     | '/relatorios'
-    | '/'
     | '/analise-ia/$analiseId'
     | '/analise-ia/nova'
     | '/obras/$id'
@@ -224,6 +250,8 @@ export interface FileRouteTypes {
     | '/obras/$id/etapas/$etapaId/$servicoId'
   fileRoutesByTo: FileRoutesByTo
   to:
+    | '/auth'
+    | '/reset-password'
     | '/acompanhamento'
     | '/compras'
     | '/configuracoes'
@@ -245,6 +273,9 @@ export interface FileRouteTypes {
     | '/obras/$id/etapas/$etapaId/$servicoId'
   id:
     | '__root__'
+    | '/_authenticated'
+    | '/auth'
+    | '/reset-password'
     | '/_authenticated/acompanhamento'
     | '/_authenticated/compras'
     | '/_authenticated/configuracoes'
@@ -267,6 +298,171 @@ export interface FileRouteTypes {
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
+  AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
+  AuthRoute: typeof AuthRoute
+  ResetPasswordRoute: typeof ResetPasswordRoute
+}
+
+declare module '@tanstack/react-router' {
+  interface FileRoutesByPath {
+    '/_authenticated': {
+      id: '/_authenticated'
+      path: ''
+      fullPath: '/'
+      preLoaderRoute: typeof AuthenticatedRouteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/auth': {
+      id: '/auth'
+      path: '/auth'
+      fullPath: '/auth'
+      preLoaderRoute: typeof AuthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/reset-password': {
+      id: '/reset-password'
+      path: '/reset-password'
+      fullPath: '/reset-password'
+      preLoaderRoute: typeof ResetPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_authenticated/': {
+      id: '/_authenticated/'
+      path: '/'
+      fullPath: '/'
+      preLoaderRoute: typeof AuthenticatedIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/acompanhamento': {
+      id: '/_authenticated/acompanhamento'
+      path: '/acompanhamento'
+      fullPath: '/acompanhamento'
+      preLoaderRoute: typeof AuthenticatedAcompanhamentoRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/compras': {
+      id: '/_authenticated/compras'
+      path: '/compras'
+      fullPath: '/compras'
+      preLoaderRoute: typeof AuthenticatedComprasRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/configuracoes': {
+      id: '/_authenticated/configuracoes'
+      path: '/configuracoes'
+      fullPath: '/configuracoes'
+      preLoaderRoute: typeof AuthenticatedConfiguracoesRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/cronograma': {
+      id: '/_authenticated/cronograma'
+      path: '/cronograma'
+      fullPath: '/cronograma'
+      preLoaderRoute: typeof AuthenticatedCronogramaRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/etapas': {
+      id: '/_authenticated/etapas'
+      path: '/etapas'
+      fullPath: '/etapas'
+      preLoaderRoute: typeof AuthenticatedEtapasRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/materiais': {
+      id: '/_authenticated/materiais'
+      path: '/materiais'
+      fullPath: '/materiais'
+      preLoaderRoute: typeof AuthenticatedMateriaisRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/relatorios': {
+      id: '/_authenticated/relatorios'
+      path: '/relatorios'
+      fullPath: '/relatorios'
+      preLoaderRoute: typeof AuthenticatedRelatoriosRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/analise-ia/': {
+      id: '/_authenticated/analise-ia/'
+      path: '/analise-ia'
+      fullPath: '/analise-ia/'
+      preLoaderRoute: typeof AuthenticatedAnaliseIaIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/analise-ia/$analiseId': {
+      id: '/_authenticated/analise-ia/$analiseId'
+      path: '/analise-ia/$analiseId'
+      fullPath: '/analise-ia/$analiseId'
+      preLoaderRoute: typeof AuthenticatedAnaliseIaAnaliseIdRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/analise-ia/nova': {
+      id: '/_authenticated/analise-ia/nova'
+      path: '/analise-ia/nova'
+      fullPath: '/analise-ia/nova'
+      preLoaderRoute: typeof AuthenticatedAnaliseIaNovaRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/compras-notas/': {
+      id: '/_authenticated/compras-notas/'
+      path: '/compras-notas'
+      fullPath: '/compras-notas/'
+      preLoaderRoute: typeof AuthenticatedComprasNotasIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/obras/': {
+      id: '/_authenticated/obras/'
+      path: '/obras'
+      fullPath: '/obras/'
+      preLoaderRoute: typeof AuthenticatedObrasIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/obras/$id': {
+      id: '/_authenticated/obras/$id'
+      path: '/obras/$id'
+      fullPath: '/obras/$id'
+      preLoaderRoute: typeof AuthenticatedObrasIdRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/compras-notas/compra/$compraId': {
+      id: '/_authenticated/compras-notas/compra/$compraId'
+      path: '/compras-notas/compra/$compraId'
+      fullPath: '/compras-notas/compra/$compraId'
+      preLoaderRoute: typeof AuthenticatedComprasNotasCompraCompraIdRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/compras-notas/fornecedor/$fornecedorId': {
+      id: '/_authenticated/compras-notas/fornecedor/$fornecedorId'
+      path: '/compras-notas/fornecedor/$fornecedorId'
+      fullPath: '/compras-notas/fornecedor/$fornecedorId'
+      preLoaderRoute: typeof AuthenticatedComprasNotasFornecedorFornecedorIdRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/compras-notas/obra/$obraId': {
+      id: '/_authenticated/compras-notas/obra/$obraId'
+      path: '/compras-notas/obra/$obraId'
+      fullPath: '/compras-notas/obra/$obraId'
+      preLoaderRoute: typeof AuthenticatedComprasNotasObraObraIdRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/compras-notas/obra/$obraId_/setor/$setorId': {
+      id: '/_authenticated/compras-notas/obra/$obraId_/setor/$setorId'
+      path: '/compras-notas/obra/$obraId/setor/$setorId'
+      fullPath: '/compras-notas/obra/$obraId/setor/$setorId'
+      preLoaderRoute: typeof AuthenticatedComprasNotasObraObraIdSetorSetorIdRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/obras/$id_/etapas/$etapaId/$servicoId': {
+      id: '/_authenticated/obras/$id_/etapas/$etapaId/$servicoId'
+      path: '/obras/$id/etapas/$etapaId/$servicoId'
+      fullPath: '/obras/$id/etapas/$etapaId/$servicoId'
+      preLoaderRoute: typeof AuthenticatedObrasIdEtapasEtapaIdServicoIdRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+  }
+}
+
+interface AuthenticatedRouteRouteChildren {
   AuthenticatedAcompanhamentoRoute: typeof AuthenticatedAcompanhamentoRoute
   AuthenticatedComprasRoute: typeof AuthenticatedComprasRoute
   AuthenticatedConfiguracoesRoute: typeof AuthenticatedConfiguracoesRoute
@@ -288,145 +484,7 @@ export interface RootRouteChildren {
   AuthenticatedObrasIdEtapasEtapaIdServicoIdRoute: typeof AuthenticatedObrasIdEtapasEtapaIdServicoIdRoute
 }
 
-declare module '@tanstack/react-router' {
-  interface FileRoutesByPath {
-    '/_authenticated/': {
-      id: '/_authenticated/'
-      path: '/'
-      fullPath: '/'
-      preLoaderRoute: typeof AuthenticatedIndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/_authenticated/acompanhamento': {
-      id: '/_authenticated/acompanhamento'
-      path: '/acompanhamento'
-      fullPath: '/acompanhamento'
-      preLoaderRoute: typeof AuthenticatedAcompanhamentoRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/_authenticated/compras': {
-      id: '/_authenticated/compras'
-      path: '/compras'
-      fullPath: '/compras'
-      preLoaderRoute: typeof AuthenticatedComprasRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/_authenticated/configuracoes': {
-      id: '/_authenticated/configuracoes'
-      path: '/configuracoes'
-      fullPath: '/configuracoes'
-      preLoaderRoute: typeof AuthenticatedConfiguracoesRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/_authenticated/cronograma': {
-      id: '/_authenticated/cronograma'
-      path: '/cronograma'
-      fullPath: '/cronograma'
-      preLoaderRoute: typeof AuthenticatedCronogramaRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/_authenticated/etapas': {
-      id: '/_authenticated/etapas'
-      path: '/etapas'
-      fullPath: '/etapas'
-      preLoaderRoute: typeof AuthenticatedEtapasRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/_authenticated/materiais': {
-      id: '/_authenticated/materiais'
-      path: '/materiais'
-      fullPath: '/materiais'
-      preLoaderRoute: typeof AuthenticatedMateriaisRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/_authenticated/relatorios': {
-      id: '/_authenticated/relatorios'
-      path: '/relatorios'
-      fullPath: '/relatorios'
-      preLoaderRoute: typeof AuthenticatedRelatoriosRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/_authenticated/analise-ia/': {
-      id: '/_authenticated/analise-ia/'
-      path: '/analise-ia'
-      fullPath: '/analise-ia/'
-      preLoaderRoute: typeof AuthenticatedAnaliseIaIndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/_authenticated/analise-ia/$analiseId': {
-      id: '/_authenticated/analise-ia/$analiseId'
-      path: '/analise-ia/$analiseId'
-      fullPath: '/analise-ia/$analiseId'
-      preLoaderRoute: typeof AuthenticatedAnaliseIaAnaliseIdRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/_authenticated/analise-ia/nova': {
-      id: '/_authenticated/analise-ia/nova'
-      path: '/analise-ia/nova'
-      fullPath: '/analise-ia/nova'
-      preLoaderRoute: typeof AuthenticatedAnaliseIaNovaRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/_authenticated/compras-notas/': {
-      id: '/_authenticated/compras-notas/'
-      path: '/compras-notas'
-      fullPath: '/compras-notas/'
-      preLoaderRoute: typeof AuthenticatedComprasNotasIndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/_authenticated/obras/': {
-      id: '/_authenticated/obras/'
-      path: '/obras'
-      fullPath: '/obras/'
-      preLoaderRoute: typeof AuthenticatedObrasIndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/_authenticated/obras/$id': {
-      id: '/_authenticated/obras/$id'
-      path: '/obras/$id'
-      fullPath: '/obras/$id'
-      preLoaderRoute: typeof AuthenticatedObrasIdRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/_authenticated/compras-notas/compra/$compraId': {
-      id: '/_authenticated/compras-notas/compra/$compraId'
-      path: '/compras-notas/compra/$compraId'
-      fullPath: '/compras-notas/compra/$compraId'
-      preLoaderRoute: typeof AuthenticatedComprasNotasCompraCompraIdRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/_authenticated/compras-notas/fornecedor/$fornecedorId': {
-      id: '/_authenticated/compras-notas/fornecedor/$fornecedorId'
-      path: '/compras-notas/fornecedor/$fornecedorId'
-      fullPath: '/compras-notas/fornecedor/$fornecedorId'
-      preLoaderRoute: typeof AuthenticatedComprasNotasFornecedorFornecedorIdRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/_authenticated/compras-notas/obra/$obraId': {
-      id: '/_authenticated/compras-notas/obra/$obraId'
-      path: '/compras-notas/obra/$obraId'
-      fullPath: '/compras-notas/obra/$obraId'
-      preLoaderRoute: typeof AuthenticatedComprasNotasObraObraIdRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/_authenticated/compras-notas/obra/$obraId_/setor/$setorId': {
-      id: '/_authenticated/compras-notas/obra/$obraId_/setor/$setorId'
-      path: '/compras-notas/obra/$obraId/setor/$setorId'
-      fullPath: '/compras-notas/obra/$obraId/setor/$setorId'
-      preLoaderRoute: typeof AuthenticatedComprasNotasObraObraIdSetorSetorIdRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/_authenticated/obras/$id_/etapas/$etapaId/$servicoId': {
-      id: '/_authenticated/obras/$id_/etapas/$etapaId/$servicoId'
-      path: '/obras/$id/etapas/$etapaId/$servicoId'
-      fullPath: '/obras/$id/etapas/$etapaId/$servicoId'
-      preLoaderRoute: typeof AuthenticatedObrasIdEtapasEtapaIdServicoIdRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-  }
-}
-
-const rootRouteChildren: RootRouteChildren = {
+const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAcompanhamentoRoute: AuthenticatedAcompanhamentoRoute,
   AuthenticatedComprasRoute: AuthenticatedComprasRoute,
   AuthenticatedConfiguracoesRoute: AuthenticatedConfiguracoesRoute,
@@ -451,6 +509,15 @@ const rootRouteChildren: RootRouteChildren = {
     AuthenticatedComprasNotasObraObraIdSetorSetorIdRoute,
   AuthenticatedObrasIdEtapasEtapaIdServicoIdRoute:
     AuthenticatedObrasIdEtapasEtapaIdServicoIdRoute,
+}
+
+const AuthenticatedRouteRouteWithChildren =
+  AuthenticatedRouteRoute._addFileChildren(AuthenticatedRouteRouteChildren)
+
+const rootRouteChildren: RootRouteChildren = {
+  AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
+  AuthRoute: AuthRoute,
+  ResetPasswordRoute: ResetPasswordRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
