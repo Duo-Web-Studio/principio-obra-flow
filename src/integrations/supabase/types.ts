@@ -14,6 +14,280 @@ export type Database = {
   }
   public: {
     Tables: {
+      agente_tarefas: {
+        Row: {
+          agente: string
+          created_at: string
+          depende_de: string[]
+          erro: string | null
+          finalizado_em: string | null
+          id: string
+          iniciado_em: string | null
+          saida: Json
+          status: string
+          versao_id: string
+        }
+        Insert: {
+          agente: string
+          created_at?: string
+          depende_de?: string[]
+          erro?: string | null
+          finalizado_em?: string | null
+          id?: string
+          iniciado_em?: string | null
+          saida?: Json
+          status?: string
+          versao_id: string
+        }
+        Update: {
+          agente?: string
+          created_at?: string
+          depende_de?: string[]
+          erro?: string | null
+          finalizado_em?: string | null
+          id?: string
+          iniciado_em?: string | null
+          saida?: Json
+          status?: string
+          versao_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agente_tarefas_versao_id_fkey"
+            columns: ["versao_id"]
+            isOneToOne: false
+            referencedRelation: "analise_versoes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      analise_documentos: {
+        Row: {
+          analise_id: string
+          caminho: string
+          created_at: string
+          disciplina: string
+          formato: string
+          id: string
+          nome: string
+          paginas: number
+          pdf_equivalente_id: string | null
+          texto: string
+          tipo: string
+        }
+        Insert: {
+          analise_id: string
+          caminho: string
+          created_at?: string
+          disciplina?: string
+          formato?: string
+          id?: string
+          nome: string
+          paginas?: number
+          pdf_equivalente_id?: string | null
+          texto?: string
+          tipo?: string
+        }
+        Update: {
+          analise_id?: string
+          caminho?: string
+          created_at?: string
+          disciplina?: string
+          formato?: string
+          id?: string
+          nome?: string
+          paginas?: number
+          pdf_equivalente_id?: string | null
+          texto?: string
+          tipo?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "analise_documentos_analise_id_fkey"
+            columns: ["analise_id"]
+            isOneToOne: false
+            referencedRelation: "analises"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "analise_documentos_pdf_equivalente_id_fkey"
+            columns: ["pdf_equivalente_id"]
+            isOneToOne: false
+            referencedRelation: "analise_documentos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      analise_pendencias: {
+        Row: {
+          agente: string
+          created_at: string
+          descricao: string
+          id: string
+          resolvida: boolean
+          resposta: string | null
+          severidade: string
+          tipo: string
+          titulo: string
+          versao_id: string
+        }
+        Insert: {
+          agente: string
+          created_at?: string
+          descricao?: string
+          id?: string
+          resolvida?: boolean
+          resposta?: string | null
+          severidade?: string
+          tipo?: string
+          titulo: string
+          versao_id: string
+        }
+        Update: {
+          agente?: string
+          created_at?: string
+          descricao?: string
+          id?: string
+          resolvida?: boolean
+          resposta?: string | null
+          severidade?: string
+          tipo?: string
+          titulo?: string
+          versao_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "analise_pendencias_versao_id_fkey"
+            columns: ["versao_id"]
+            isOneToOne: false
+            referencedRelation: "analise_versoes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      analise_revisoes: {
+        Row: {
+          acao: string
+          antes: Json | null
+          autor: string
+          created_at: string
+          depois: Json | null
+          elemento_id: string
+          id: string
+          observacao: string
+        }
+        Insert: {
+          acao: string
+          antes?: Json | null
+          autor?: string
+          created_at?: string
+          depois?: Json | null
+          elemento_id: string
+          id?: string
+          observacao?: string
+        }
+        Update: {
+          acao?: string
+          antes?: Json | null
+          autor?: string
+          created_at?: string
+          depois?: Json | null
+          elemento_id?: string
+          id?: string
+          observacao?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "analise_revisoes_elemento_id_fkey"
+            columns: ["elemento_id"]
+            isOneToOne: false
+            referencedRelation: "modelo_elementos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      analise_versoes: {
+        Row: {
+          analise_id: string
+          confianca: number | null
+          created_at: string
+          id: string
+          motivo: string
+          numero: number
+          resumo: string
+          status: string
+        }
+        Insert: {
+          analise_id: string
+          confianca?: number | null
+          created_at?: string
+          id?: string
+          motivo?: string
+          numero: number
+          resumo?: string
+          status?: string
+        }
+        Update: {
+          analise_id?: string
+          confianca?: number | null
+          created_at?: string
+          id?: string
+          motivo?: string
+          numero?: number
+          resumo?: string
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "analise_versoes_analise_id_fkey"
+            columns: ["analise_id"]
+            isOneToOne: false
+            referencedRelation: "analises"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      analises: {
+        Row: {
+          created_at: string
+          enviada_obra_em: string | null
+          id: string
+          limite_confianca: number
+          nome: string
+          obra_id: string
+          status: string
+          versao_atual: number
+        }
+        Insert: {
+          created_at?: string
+          enviada_obra_em?: string | null
+          id?: string
+          limite_confianca?: number
+          nome?: string
+          obra_id: string
+          status?: string
+          versao_atual?: number
+        }
+        Update: {
+          created_at?: string
+          enviada_obra_em?: string | null
+          id?: string
+          limite_confianca?: number
+          nome?: string
+          obra_id?: string
+          status?: string
+          versao_atual?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "analises_obra_id_fkey"
+            columns: ["obra_id"]
+            isOneToOne: false
+            referencedRelation: "obras"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       etapas: {
         Row: {
           created_at: string
@@ -23,6 +297,7 @@ export type Database = {
           nome: string
           obra_id: string
           ordem: number
+          origem_analise_id: string | null
           responsavel: string
         }
         Insert: {
@@ -33,6 +308,7 @@ export type Database = {
           nome: string
           obra_id: string
           ordem?: number
+          origem_analise_id?: string | null
           responsavel?: string
         }
         Update: {
@@ -43,6 +319,7 @@ export type Database = {
           nome?: string
           obra_id?: string
           ordem?: number
+          origem_analise_id?: string | null
           responsavel?: string
         }
         Relationships: [
@@ -51,6 +328,214 @@ export type Database = {
             columns: ["obra_id"]
             isOneToOne: false
             referencedRelation: "obras"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "etapas_origem_analise_id_fkey"
+            columns: ["origem_analise_id"]
+            isOneToOne: false
+            referencedRelation: "analises"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      modelo_elementos: {
+        Row: {
+          agente: string
+          ambiente: string
+          atributos: Json
+          categoria: string
+          confianca: number
+          created_at: string
+          disciplina: string
+          etapa: string
+          id: string
+          nome: string
+          pavimento: string
+          quantidade: number | null
+          status_revisao: string
+          tipo: string
+          unidade: string
+          versao_id: string
+        }
+        Insert: {
+          agente: string
+          ambiente?: string
+          atributos?: Json
+          categoria?: string
+          confianca?: number
+          created_at?: string
+          disciplina?: string
+          etapa?: string
+          id?: string
+          nome: string
+          pavimento?: string
+          quantidade?: number | null
+          status_revisao?: string
+          tipo?: string
+          unidade?: string
+          versao_id: string
+        }
+        Update: {
+          agente?: string
+          ambiente?: string
+          atributos?: Json
+          categoria?: string
+          confianca?: number
+          created_at?: string
+          disciplina?: string
+          etapa?: string
+          id?: string
+          nome?: string
+          pavimento?: string
+          quantidade?: number | null
+          status_revisao?: string
+          tipo?: string
+          unidade?: string
+          versao_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "modelo_elementos_versao_id_fkey"
+            columns: ["versao_id"]
+            isOneToOne: false
+            referencedRelation: "analise_versoes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      modelo_fontes: {
+        Row: {
+          documento_id: string | null
+          elemento_id: string
+          id: string
+          pagina: number | null
+          trecho: string
+        }
+        Insert: {
+          documento_id?: string | null
+          elemento_id: string
+          id?: string
+          pagina?: number | null
+          trecho?: string
+        }
+        Update: {
+          documento_id?: string | null
+          elemento_id?: string
+          id?: string
+          pagina?: number | null
+          trecho?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "modelo_fontes_documento_id_fkey"
+            columns: ["documento_id"]
+            isOneToOne: false
+            referencedRelation: "analise_documentos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "modelo_fontes_elemento_id_fkey"
+            columns: ["elemento_id"]
+            isOneToOne: false
+            referencedRelation: "modelo_elementos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      modelo_relacoes: {
+        Row: {
+          destino_id: string
+          id: string
+          origem_id: string
+          tipo: string
+          versao_id: string
+        }
+        Insert: {
+          destino_id: string
+          id?: string
+          origem_id: string
+          tipo: string
+          versao_id: string
+        }
+        Update: {
+          destino_id?: string
+          id?: string
+          origem_id?: string
+          tipo?: string
+          versao_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "modelo_relacoes_destino_id_fkey"
+            columns: ["destino_id"]
+            isOneToOne: false
+            referencedRelation: "modelo_elementos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "modelo_relacoes_origem_id_fkey"
+            columns: ["origem_id"]
+            isOneToOne: false
+            referencedRelation: "modelo_elementos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "modelo_relacoes_versao_id_fkey"
+            columns: ["versao_id"]
+            isOneToOne: false
+            referencedRelation: "analise_versoes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      obra_materiais_previstos: {
+        Row: {
+          created_at: string
+          etapa: string
+          id: string
+          material: string
+          obra_id: string
+          origem_analise_id: string | null
+          origem_elemento_id: string | null
+          quantidade: number
+          unidade: string
+        }
+        Insert: {
+          created_at?: string
+          etapa?: string
+          id?: string
+          material: string
+          obra_id: string
+          origem_analise_id?: string | null
+          origem_elemento_id?: string | null
+          quantidade?: number
+          unidade?: string
+        }
+        Update: {
+          created_at?: string
+          etapa?: string
+          id?: string
+          material?: string
+          obra_id?: string
+          origem_analise_id?: string | null
+          origem_elemento_id?: string | null
+          quantidade?: number
+          unidade?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "obra_materiais_previstos_obra_id_fkey"
+            columns: ["obra_id"]
+            isOneToOne: false
+            referencedRelation: "obras"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "obra_materiais_previstos_origem_analise_id_fkey"
+            columns: ["origem_analise_id"]
+            isOneToOne: false
+            referencedRelation: "analises"
             referencedColumns: ["id"]
           },
         ]
@@ -139,6 +624,7 @@ export type Database = {
           inicio: string | null
           nome: string
           ordem: number
+          origem_analise_id: string | null
           progresso: number
           quantidade: string
           responsavel: string
@@ -151,6 +637,7 @@ export type Database = {
           inicio?: string | null
           nome: string
           ordem?: number
+          origem_analise_id?: string | null
           progresso?: number
           quantidade?: string
           responsavel?: string
@@ -163,6 +650,7 @@ export type Database = {
           inicio?: string | null
           nome?: string
           ordem?: number
+          origem_analise_id?: string | null
           progresso?: number
           quantidade?: string
           responsavel?: string
@@ -173,6 +661,13 @@ export type Database = {
             columns: ["etapa_id"]
             isOneToOne: false
             referencedRelation: "etapas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "servicos_origem_analise_id_fkey"
+            columns: ["origem_analise_id"]
+            isOneToOne: false
+            referencedRelation: "analises"
             referencedColumns: ["id"]
           },
         ]

@@ -14,5 +14,7 @@
 - Roles in `user_roles` (`admin`, `compras`); first signed-in user claims admin via `claim_first_admin()` rpc — why: no public signup, admin creates accounts via `src/lib/equipe.functions.ts`.
 - Obras/etapas/serviços are read/written with the browser client under RLS via `src/lib/obras-api.ts` (single `["obras"]` query, derived progress/status) — why: RLS enforces admin-only writes; no duplicate server layer.
 - Progress, previsto and status are computed from service dates/progress, never stored — why: single source of truth.
-- Materiais, Compras, Notas, Acompanhamento, Relatórios and Análise IA still use demo mocks until their phase.
+- Materiais, Compras, Notas, Acompanhamento and Relatórios still use demo mocks; Análise IA demo pages remain alongside the real multiagent flow.
 - Login temporarily disabled via `AUTH_DISABLED` in `src/lib/auth-config.ts` + tmp_anon_* RLS policies — why: user request during testing; revert both together.
+- Análise IA multiagente: agent registry in `src/lib/ia/agentes.ts` (deps graph), implementations in `agentes.server.ts`, orchestrator server fns in `orquestrador.functions.ts` executed step-by-step by the browser over the `agente_tarefas` queue; all agents write to the shared central model (`modelo_elementos`/`modelo_fontes`) — why: resumable, per-agent reprocessing, full traceability.
+- Analysis results reach the obra only via `enviarParaObra` (idempotent by `origem_analise_id`) — why: human approval gate, no parallel planning system.
