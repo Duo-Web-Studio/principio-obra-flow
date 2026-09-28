@@ -37,13 +37,13 @@ function Page() {
 
   const salvarNome = async () => {
     const { error } = await supabase.from("profiles").update({ nome: nome.trim() }).eq("id", session.userId);
-    if (error) return toast.error(error.message);
+    if (error) { toast.error(error.message); return; }
     toast.success("Perfil atualizado. Recarregue para ver no menu.");
   };
   const trocarSenha = async () => {
-    if (senha.nova.length < 8) return toast.error("A nova senha deve ter ao menos 8 caracteres.");
+    if (senha.nova.length < 8) { toast.error("A nova senha deve ter ao menos 8 caracteres."); return; }
     const { error } = await supabase.auth.updateUser({ password: senha.nova, current_password: senha.atual } as never);
-    if (error) return toast.error(error.message);
+    if (error) { toast.error(error.message); return; }
     setSenha({ atual: "", nova: "" });
     toast.success("Senha alterada.");
   };

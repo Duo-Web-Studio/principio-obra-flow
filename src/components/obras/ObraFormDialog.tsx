@@ -26,8 +26,8 @@ export function ObraFormDialog({ open, onOpenChange, obra, onCreated }: { open: 
   }, [open, obra]);
 
   const submit = async () => {
-    if (!form.nome.trim()) return toast.error("Informe o nome da obra.");
-    if (form.inicio && form.previsao && form.previsao < form.inicio) return toast.error("A previsão de entrega deve ser depois do início.");
+    if (!form.nome.trim()) { toast.error("Informe o nome da obra."); return; }
+    if (form.inicio && form.previsao && form.previsao < form.inicio) { toast.error("A previsão de entrega deve ser depois do início."); return; }
     setSaving(true);
     try {
       const input = {

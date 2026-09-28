@@ -234,8 +234,8 @@ function EtapaDialog({ state, onClose, onSave }: { state: EtapaDlg; onClose: () 
           <Button
             className="rounded-xl"
             onClick={() => {
-              if (!v.nome.trim()) return toast.error("Informe o nome da etapa.");
-              if (v.inicio && v.fim && v.fim < v.inicio) return toast.error("O término deve ser depois do início.");
+              if (!v.nome.trim()) { toast.error("Informe o nome da etapa."); return; }
+              if (v.inicio && v.fim && v.fim < v.inicio) { toast.error("O término deve ser depois do início."); return; }
               onSave({ nome: v.nome.trim(), responsavel: v.responsavel.trim(), inicio: v.inicio || null, fim: v.fim || null });
             }}
           >
@@ -278,8 +278,8 @@ function ServicoDialog({ state, onClose, onSave }: { state: ServDlg; onClose: ()
           <Button
             className="rounded-xl"
             onClick={() => {
-              if (!v.nome.trim()) return toast.error("Informe o nome do serviço.");
-              if (v.inicio && v.fim && v.fim < v.inicio) return toast.error("O término deve ser depois do início.");
+              if (!v.nome.trim()) { toast.error("Informe o nome do serviço."); return; }
+              if (v.inicio && v.fim && v.fim < v.inicio) { toast.error("O término deve ser depois do início."); return; }
               onSave({ nome: v.nome.trim(), inicio: v.inicio || null, fim: v.fim || null, progresso: v.progresso, responsavel: v.responsavel.trim(), quantidade: v.quantidade.trim() });
             }}
           >

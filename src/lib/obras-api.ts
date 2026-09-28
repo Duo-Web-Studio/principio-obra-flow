@@ -171,7 +171,7 @@ export const obrasQuery = queryOptions({ queryKey: ["obras"], queryFn: fetchObra
 
 export const invalidateObras = (qc: QueryClient) => qc.invalidateQueries({ queryKey: ["obras"] });
 
-const check = <T,>(res: { error: { message: string } | null; data?: T }) => {
+const check = <T,>(res: { error: { message: string } | null; data?: T | null }) => {
   if (res.error) throw new Error(res.error.message);
   return res.data as T;
 };
@@ -204,8 +204,8 @@ export async function createObra(input: ObraInput, capa?: File | null) {
 }
 
 export async function updateObra(id: string, input: Partial<ObraInput> & { arquivada?: boolean }, capa?: File | null) {
-  const patch: Record<string, unknown> = { ...input };
-  if (capa) patch["imagem_url"] = await uploadCapa(capa);
+  const patch: Partial<ObraInput> & { arquivada?: boolean; imagem_url?: string } = { ...input };
+  if (capa) patch.imagem_url = await uploadCapa(capa);
   check(await supabase.from("obras").update(patch).eq("id", id));
 }
 
