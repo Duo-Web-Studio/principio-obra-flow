@@ -41,7 +41,8 @@ export const versaoQuery = (versaoId: string) =>
       const tarefas = ok(await supabase.from("agente_tarefas").select("*").eq("versao_id", versaoId));
       const elementos = ok(await supabase.from("modelo_elementos").select("*, modelo_fontes(*)").eq("versao_id", versaoId).order("etapa").order("nome")) as Elemento[];
       const pendencias = ok(await supabase.from("analise_pendencias").select("*").eq("versao_id", versaoId).order("created_at"));
-      return { tarefas, elementos, pendencias };
+      const relacoes = ok(await supabase.from("modelo_relacoes").select("*").eq("versao_id", versaoId));
+      return { tarefas, elementos, pendencias, relacoes };
     },
   });
 
