@@ -12,7 +12,7 @@ export async function gerarObjeto<T>(
   schema: z.ZodType<T>,
   system: string,
   prompt: string,
-  opts?: { imagemUrl?: string; uso?: Uso; esforco?: "low" | "medium" },
+  opts?: { imagemUrl?: string | undefined; uso?: Uso; esforco?: "low" | "medium" },
 ): Promise<T | null> {
   const apiKey = process.env["LOVABLE_API_KEY"];
   if (!apiKey) throw new Error("LOVABLE_API_KEY não configurada");
