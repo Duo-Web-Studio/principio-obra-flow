@@ -2,10 +2,18 @@ import { createOpenAI } from "@ai-sdk/openai";
 import { NoObjectGeneratedError, Output, streamText } from "ai";
 import type { z } from "zod";
 
+// Modelo mais avançado disponível — usado por todos os agentes de leitura e interpretação.
 const MODEL = "openai/gpt-6-astra";
 
-/** Chamada estruturada ao Lovable AI Gateway (Responses API, em streaming). Retorna null em falha. */
-export async function gerarObjeto<T>(schema: z.ZodType<T>, system: string, prompt: string): Promise<T | null> {
+export type Uso = { tokens: number };
+
+/** Chamada estruturada ao Lovable AI Gateway (Responses API, em streaming). Retorna null em falha de formato. */
+export async function gerarObjeto<T>(
+  schema: z.ZodType<T>,
+  system: string,
+  prompt: string,
+  opts?: { imagemUrl?: string; uso?: Uso; esforco?: "low" | "medium" },
+): Promise<T | null> {
   const apiKey = process.env["LOVABLE_API_KEY"];
   if (!apiKey) throw new Error("LOVABLE_API_KEY não configurada");
   const provider = createOpenAI({
@@ -13,23 +21,30 @@ export async function gerarObjeto<T>(schema: z.ZodType<T>, system: string, promp
     apiKey,
     headers: { "Lovable-API-Key": apiKey, "X-Lovable-AIG-SDK": "vercel-ai-sdk" },
   });
-  const result = streamText({
+  const common = {
     model: provider.responses(MODEL),
     system,
-    prompt,
     output: Output.object({ schema }),
     providerOptions: {
       openai: {
         forceReasoning: true,
-        reasoningEffort: "low",
+        reasoningEffort: opts?.esforco ?? "low",
         reasoningSummary: "auto",
         store: false,
         include: ["reasoning.encrypted_content"],
       },
     },
-  });
+  } as const;
+  const result = opts?.imagemUrl
+    ? streamText({
+        ...common,
+        messages: [{ role: "user", content: [{ type: "text", text: prompt }, { type: "image", image: new URL(opts.imagemUrl) }] }],
+      })
+    : streamText({ ...common, prompt });
   try {
-    return (await result.output) as T;
+    const out = (await result.output) as T;
+    if (opts?.uso) opts.uso.tokens += (await result.usage).totalTokens ?? 0;
+    return out;
   } catch (error) {
     if (NoObjectGeneratedError.isInstance(error) && error.text) {
       try {

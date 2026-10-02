@@ -1,12 +1,15 @@
 // Registro dos agentes da análise multiagente (compartilhado entre cliente e servidor).
-// O orquestrador resolve a ordem de execução pelas dependências (`dependsOn`).
+// Hierarquia: página → documento → disciplina → obra. O orquestrador resolve a ordem pelas dependências (`dependsOn`).
 
 export type AgenteId =
   | "triagem"
+  | "leitura"
+  | "consolidacao"
   | "arquitetonico"
   | "estrutural"
   | "hidraulico"
   | "eletrico"
+  | "dados"
   | "complementares"
   | "memoriais"
   | "quantitativos"
@@ -22,23 +25,28 @@ export interface AgenteDef {
   nome: string;
   descricao: string;
   dependsOn: AgenteId[];
-  /** disciplinas de documento lidas por agentes especialistas */
+  /** disciplinas de documento consolidadas por este coordenador */
   disciplinas?: string[];
+  /** executado em vários passos; mantém o próprio progresso e não é limpo a cada passo */
+  incremental?: boolean;
 }
 
-const ESPECIALISTAS: AgenteId[] = ["arquitetonico", "estrutural", "hidraulico", "eletrico", "complementares", "memoriais"];
+export const COORDENADORES: AgenteId[] = ["arquitetonico", "estrutural", "hidraulico", "eletrico", "dados", "complementares", "memoriais"];
 
 export const AGENTES: AgenteDef[] = [
-  { id: "triagem", nome: "Triagem documental", descricao: "Classifica cada documento por disciplina e tipo, e confere PDFs equivalentes aos DWG.", dependsOn: [] },
-  { id: "arquitetonico", nome: "Arquitetônico", descricao: "Ambientes, paredes, esquadrias, pisos, revestimentos, forros e cobertura.", dependsOn: ["triagem"], disciplinas: ["arquitetonico"] },
-  { id: "estrutural", nome: "Estrutural", descricao: "Fundações, pilares, vigas, lajes, concreto e aço.", dependsOn: ["triagem"], disciplinas: ["estrutural"] },
-  { id: "hidraulico", nome: "Hidráulico e sanitário", descricao: "Tubulações, conexões, registros, caixas, louças, metais e pontos.", dependsOn: ["triagem"], disciplinas: ["hidraulico", "sanitario"] },
-  { id: "eletrico", nome: "Elétrico", descricao: "Eletrodutos, cabos, circuitos, quadros, tomadas, interruptores e iluminação.", dependsOn: ["triagem"], disciplinas: ["eletrico"] },
-  { id: "complementares", nome: "Complementares", descricao: "Incêndio, climatização, gás, SPDA e demais projetos.", dependsOn: ["triagem"], disciplinas: ["incendio", "complementar"] },
-  { id: "memoriais", nome: "Especificações e memoriais", descricao: "Especificações técnicas, memoriais descritivos e listas de materiais.", dependsOn: ["triagem"], disciplinas: ["memorial", "especificacao"] },
-  { id: "quantitativos", nome: "Quantitativos", descricao: "Consolida quantidades de materiais e serviços do modelo da obra.", dependsOn: ESPECIALISTAS },
-  { id: "compatibilizacao", nome: "Compatibilização", descricao: "Cruza as disciplinas e aponta conflitos e divergências.", dependsOn: ESPECIALISTAS },
-  { id: "auditor", nome: "Auditor", descricao: "Revisa consistência, rastreabilidade e ajusta a confiança.", dependsOn: ["quantitativos", "compatibilizacao"] },
+  { id: "triagem", nome: "Inventário e classificação", descricao: "Registra documentos e páginas, classifica disciplina e tipo, confere PDFs equivalentes aos DWG.", dependsOn: [] },
+  { id: "leitura", nome: "Leitor e revisor de páginas", descricao: "Lê cada página individualmente (imagem + texto) e uma segunda leitura confere omissões.", dependsOn: ["triagem"], incremental: true },
+  { id: "consolidacao", nome: "Consolidador de documentos", descricao: "Une as informações das páginas de cada PDF em elementos únicos e liga referências internas.", dependsOn: ["leitura"], incremental: true },
+  { id: "arquitetonico", nome: "Coordenador Arquitetônico", descricao: "Une todos os PDFs arquitetônicos: ambientes, paredes, esquadrias, pisos, revestimentos, cobertura.", dependsOn: ["consolidacao"], disciplinas: ["arquitetonico"] },
+  { id: "estrutural", nome: "Coordenador Estrutural", descricao: "Une todos os PDFs estruturais: fundações, pilares, vigas, lajes, armaduras.", dependsOn: ["consolidacao"], disciplinas: ["estrutural"] },
+  { id: "hidraulico", nome: "Coordenador Hidráulico / Sanitário", descricao: "Reconstrói as redes de água, esgoto, pluvial e ventilação: pontos, prumadas, tubulações.", dependsOn: ["consolidacao"], disciplinas: ["hidraulico", "sanitario"] },
+  { id: "eletrico", nome: "Coordenador Elétrico", descricao: "Reconstrói quadro → circuito → eletroduto → cabo → ponto.", dependsOn: ["consolidacao"], disciplinas: ["eletrico"] },
+  { id: "dados", nome: "Coordenador Dados / CFTV", descricao: "Reconstrói câmera/ponto → local → infraestrutura → cabo → switch/rack/NVR.", dependsOn: ["consolidacao"], disciplinas: ["dados", "cftv"] },
+  { id: "complementares", nome: "Coordenador Complementares", descricao: "Incêndio, SPDA, gás, climatização e demais projetos.", dependsOn: ["consolidacao"], disciplinas: ["incendio", "complementar"] },
+  { id: "memoriais", nome: "Coordenador Memoriais", descricao: "Especificações técnicas, memoriais descritivos e listas de materiais.", dependsOn: ["consolidacao"], disciplinas: ["memorial", "especificacao"] },
+  { id: "quantitativos", nome: "Quantitativos", descricao: "Consolida quantidades de materiais e serviços do modelo da obra.", dependsOn: COORDENADORES },
+  { id: "compatibilizacao", nome: "Compatibilização", descricao: "Cruza as disciplinas e aponta conflitos e divergências.", dependsOn: COORDENADORES },
+  { id: "auditor", nome: "Auditor", descricao: "Cobertura documental, rastreabilidade e ajuste de confiança.", dependsOn: ["quantitativos", "compatibilizacao"] },
   { id: "planejamento", nome: "Planejamento", descricao: "Organiza etapas e serviços em sequência de execução.", dependsOn: ["auditor"] },
   { id: "cronograma", nome: "Cronograma", descricao: "Calcula datas das etapas a partir do planejamento.", dependsOn: ["planejamento"] },
   { id: "compras", nome: "Compras", descricao: "Agrupa necessidades de compra por etapa e data limite.", dependsOn: ["cronograma", "quantitativos"] },
@@ -69,6 +77,7 @@ export const DISCIPLINAS: { id: string; nome: string }[] = [
   { id: "hidraulico", nome: "Hidráulico" },
   { id: "sanitario", nome: "Sanitário" },
   { id: "eletrico", nome: "Elétrico" },
+  { id: "dados", nome: "Dados / CFTV" },
   { id: "incendio", nome: "Incêndio" },
   { id: "complementar", nome: "Complementar" },
   { id: "memorial", nome: "Memorial descritivo" },
@@ -76,3 +85,12 @@ export const DISCIPLINAS: { id: string; nome: string }[] = [
   { id: "nao_classificado", nome: "Não classificado" },
 ];
 export const disciplinaNome = (id: string) => DISCIPLINAS.find((d) => d.id === id)?.nome ?? id;
+
+/** Coordenador responsável por uma disciplina de documento. */
+export const coordenadorDe = (disciplina: string) => AGENTES.find((a) => a.disciplinas?.includes(disciplina))?.id;
+
+export const ORIGEM_INFO: Record<string, string> = { extraido: "Extraído do projeto", derivado: "Derivado por cálculo", inferido: "Inferido pela IA", usuario: "Informado pelo usuário" };
+
+export const STATUS_PAGINA: Record<string, string> = {
+  pendente: "Aguardando", lendo: "Lendo", interpretada: "Interpretada", revisando: "Validando", validada: "Validada", ilegivel: "Ilegível", erro: "Erro",
+};
