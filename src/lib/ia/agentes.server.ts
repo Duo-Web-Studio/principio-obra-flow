@@ -103,7 +103,7 @@ type ItemPagina = z.infer<typeof itemPagina>;
 const leituraSchema = z.object({ legivel: z.boolean(), descricao_pagina: z.string(), itens: z.array(itemPagina), referencias: z.array(z.string()) });
 const revisaoSchema = z.object({ completo: z.boolean(), omissoes: z.array(itemPagina), observacao: z.string() });
 
-type PaginaRow = { id: string; documento_id: string; numero: number; texto: string; imagem_path: string | null; status: string; tentativas: number; revisoes: number; extracao: unknown; iniciado_em: string | null };
+type PaginaRow = { id: string; documento_id: string; numero: number; texto: string; imagem_path: string | null; status: string; tentativas: number; revisoes: number; extracao: unknown; iniciado_em: string | null; tokens?: number };
 
 const LEITOR = `Você é o LEITOR DE PÁGINA de uma construtora brasileira. Você recebe UMA página de um projeto técnico (imagem da prancha + texto extraído). Extraia TUDO que for tecnicamente relevante como itens estruturados — não resuma. Inclua: ambientes, áreas, cotas, níveis, paredes, esquadrias, pisos, revestimentos, elementos estruturais, pontos hidráulicos/sanitários, tubulações e diâmetros, prumadas, registros, louças, quadros, circuitos, tomadas, interruptores, luminárias, eletrodutos, cabos, pontos de rede, câmeras, racks, switches, NVR, equipamentos, tabelas, legendas, notas técnicas e especificações.
 categoria: elemento, material ou servico. atributos: texto "chave: valor; chave: valor" com diâmetros, seções, potência, circuito, destino etc. trecho: texto curto da prancha que comprova o item. referencias: códigos de detalhes/pranchas citados (ex.: "Detalhe D-04", "ver HID-03"). legivel=false somente se a página for ilegível.
@@ -148,7 +148,7 @@ async function revisarPagina(ctx: Ctx, p: PaginaRow, doc: Doc | undefined) {
   const voltar = novos.length > 0 && !r.completo && p.revisoes < 1;
   await ctx.db
     .from("analise_paginas")
-    .update({ status: voltar ? "interpretada" : "validada", extracao: JSON.parse(JSON.stringify(extracao)), revisoes: p.revisoes + 1, tokens: (p as { tokens?: number }).tokens ?? 0 + uso.tokens })
+    .update({ status: voltar ? "interpretada" : "validada", extracao: JSON.parse(JSON.stringify(extracao)), revisoes: p.revisoes + 1, tokens: (p.tokens ?? 0) + uso.tokens })
     .eq("id", p.id);
 }
 
@@ -159,7 +159,7 @@ async function leitura(ctx: Ctx) {
     .eq("analise_id", ctx.analiseId)
     .order("numero");
   if (error) throw error;
-  const todas = data as (PaginaRow & { tokens: number })[];
+  const todas = data as PaginaRow[];
   const agora = Date.now();
   const travada = (p: PaginaRow) => !!p.iniciado_em && agora - Date.parse(p.iniciado_em) > TRAVADA_MS;
   const lote = todas

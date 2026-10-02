@@ -1,8 +1,8 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { AGENTES, agentesAfetados, type AgenteId } from "./agentes";
+import { AGENTES, agenteById, agentesAfetados, type AgenteId } from "./agentes";
 
-const PARALELO = 3;
+const PARALELO = 4;
 const TRAVADA_MS = 6 * 60 * 1000;
 
 /** Cria uma nova versão da análise e sua fila de tarefas. Ao reprocessar, reaproveita os agentes não afetados. */
@@ -39,6 +39,12 @@ export const iniciarVersao = createServerFn({ method: "POST" })
         }
       }
       await db.from("agente_tarefas").insert({ versao_id: versao.id, agente: a.id, depende_de: a.dependsOn });
+    }
+    if (afetados?.has("leitura")) {
+      await db.from("analise_paginas").update({ status: "pendente", extracao: {}, tentativas: 0, revisoes: 0, erro: null, iniciado_em: null }).eq("analise_id", an.id);
+    }
+    if (afetados?.has("consolidacao") || afetados?.has("leitura")) {
+      await db.from("analise_documentos").update({ consolidado: null }).eq("analise_id", an.id);
     }
     await db.from("analises").update({ versao_atual: numero, status: "processando" }).eq("id", an.id);
     return { versaoId: versao.id, numero };
@@ -78,17 +84,32 @@ export const executarPasso = createServerFn({ method: "POST" })
       .filter((t) => t.depende_de.every((d) => ok(status.get(d) ?? "")))
       .slice(0, PARALELO);
 
-    const ctx = { db, versaoId: versao.id, analiseId: versao.analise_id, obraId: versao.analises!.obra_id, saidas };
     await Promise.all(
       prontas.map(async (t) => {
-        await db.from("agente_tarefas").update({ status: "executando", iniciado_em: new Date().toISOString(), erro: null }).eq("id", t.id);
-        await db.from("modelo_elementos").delete().eq("versao_id", versao.id).eq("agente", t.agente);
-        await db.from("analise_pendencias").delete().eq("versao_id", versao.id).eq("agente", t.agente);
+        const ctx = { db, versaoId: versao.id, analiseId: versao.analise_id, obraId: versao.analises!.obra_id, saidas, uso: { tokens: 0 } };
+        const inc = !!agenteById(t.agente)?.incremental;
+        const primeira = !inc || !t.iniciado_em || t.status === "erro";
+        await db.from("agente_tarefas").update({ status: "executando", ...(primeira ? { iniciado_em: new Date().toISOString() } : {}), erro: null }).eq("id", t.id);
+        if (primeira) {
+          const { data: velhos } = await db.from("modelo_elementos").select("id").eq("versao_id", versao.id).eq("agente", t.agente);
+          const ids = (velhos ?? []).map((e) => e.id);
+          for (let i = 0; i < ids.length; i += 200) {
+            const b = ids.slice(i, i + 200);
+            await db.from("modelo_relacoes").delete().in("origem_id", b);
+            await db.from("modelo_relacoes").delete().in("destino_id", b);
+            await db.from("analise_revisoes").delete().in("elemento_id", b);
+            await db.from("modelo_fontes").delete().in("elemento_id", b);
+          }
+          await db.from("modelo_elementos").delete().eq("versao_id", versao.id).eq("agente", t.agente);
+          await db.from("analise_pendencias").delete().eq("versao_id", versao.id).eq("agente", t.agente);
+        }
         try {
           const saida = (await executarAgente(t.agente as AgenteId, ctx)) as Record<string, unknown>;
           const ignorado = saida && typeof saida === "object" && saida["ignorado"] === true;
-          await db.from("agente_tarefas").update({ status: ignorado ? "ignorado" : "concluido", saida: JSON.parse(JSON.stringify(saida ?? {})), finalizado_em: new Date().toISOString() }).eq("id", t.id);
-          status.set(t.agente, ignorado ? "ignorado" : "concluido");
+          const continuar = saida && typeof saida === "object" && saida["continuar"] === true;
+          const novo = continuar ? "pendente" : ignorado ? "ignorado" : "concluido";
+          await db.from("agente_tarefas").update({ status: novo, saida: JSON.parse(JSON.stringify(saida ?? {})), tokens: (t.tokens ?? 0) + ctx.uso.tokens, ...(continuar ? {} : { finalizado_em: new Date().toISOString() }) }).eq("id", t.id);
+          status.set(t.agente, novo);
         } catch (e) {
           console.error(`[agente ${t.agente}]`, e);
           const msg = e instanceof Error ? e.message : "Falha desconhecida";
