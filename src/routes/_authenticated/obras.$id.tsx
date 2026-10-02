@@ -33,7 +33,7 @@ export const Route = createFileRoute("/_authenticated/obras/$id")({
       { property: "og:description", content: "Planejamento e execução conectados em uma única obra." },
     ],
   }),
-  errorComponent: ({ error }) => <div role="alert" className="surface p-6 text-sm">{error.message}</div>,
+  errorComponent: ({ error }) => <div role="alert" className="surface p-6 text-sm">{error instanceof Error ? error.message : "Erro inesperado"}</div>,
   notFoundComponent: () => <div className="surface p-6 text-sm">Obra não encontrada.</div>,
   component: Page,
 });

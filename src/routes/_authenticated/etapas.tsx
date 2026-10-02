@@ -21,7 +21,7 @@ export const Route = createFileRoute("/_authenticated/etapas")({
       { property: "og:description", content: "Organize etapas e serviços da obra." },
     ],
   }),
-  errorComponent: ({ error }) => <div role="alert" className="surface p-6 text-sm">{error.message}</div>,
+  errorComponent: ({ error }) => <div role="alert" className="surface p-6 text-sm">{error instanceof Error ? error.message : "Erro inesperado"}</div>,
   notFoundComponent: () => <div className="surface p-6 text-sm">Nada encontrado.</div>,
   component: Page,
 });

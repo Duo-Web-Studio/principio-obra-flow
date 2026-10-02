@@ -22,7 +22,7 @@ export const Route = createFileRoute("/_authenticated/")({
       { property: "og:description", content: "Etapas, cronograma e andamento das obras conectados." },
     ],
   }),
-  errorComponent: ({ error }) => <div role="alert" className="surface p-6 text-sm">{error.message}</div>,
+  errorComponent: ({ error }) => <div role="alert" className="surface p-6 text-sm">{error instanceof Error ? error.message : "Erro inesperado"}</div>,
   notFoundComponent: () => <div className="surface p-6 text-sm">Nada encontrado.</div>,
   component: Dashboard,
 });
