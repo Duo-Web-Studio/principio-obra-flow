@@ -25,6 +25,7 @@ export type Database = {
           iniciado_em: string | null
           saida: Json
           status: string
+          tokens: number
           versao_id: string
         }
         Insert: {
@@ -37,6 +38,7 @@ export type Database = {
           iniciado_em?: string | null
           saida?: Json
           status?: string
+          tokens?: number
           versao_id: string
         }
         Update: {
@@ -49,6 +51,7 @@ export type Database = {
           iniciado_em?: string | null
           saida?: Json
           status?: string
+          tokens?: number
           versao_id?: string
         }
         Relationships: [
@@ -65,6 +68,7 @@ export type Database = {
         Row: {
           analise_id: string
           caminho: string
+          consolidado: Json | null
           created_at: string
           disciplina: string
           formato: string
@@ -74,10 +78,13 @@ export type Database = {
           pdf_equivalente_id: string | null
           texto: string
           tipo: string
+          tipo_documento_id: string | null
+          tokens: number
         }
         Insert: {
           analise_id: string
           caminho: string
+          consolidado?: Json | null
           created_at?: string
           disciplina?: string
           formato?: string
@@ -87,10 +94,13 @@ export type Database = {
           pdf_equivalente_id?: string | null
           texto?: string
           tipo?: string
+          tipo_documento_id?: string | null
+          tokens?: number
         }
         Update: {
           analise_id?: string
           caminho?: string
+          consolidado?: Json | null
           created_at?: string
           disciplina?: string
           formato?: string
@@ -100,6 +110,8 @@ export type Database = {
           pdf_equivalente_id?: string | null
           texto?: string
           tipo?: string
+          tipo_documento_id?: string | null
+          tokens?: number
         }
         Relationships: [
           {
@@ -112,6 +124,79 @@ export type Database = {
           {
             foreignKeyName: "analise_documentos_pdf_equivalente_id_fkey"
             columns: ["pdf_equivalente_id"]
+            isOneToOne: false
+            referencedRelation: "analise_documentos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "analise_documentos_tipo_documento_id_fkey"
+            columns: ["tipo_documento_id"]
+            isOneToOne: false
+            referencedRelation: "tipos_documento_config"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      analise_paginas: {
+        Row: {
+          analise_id: string
+          created_at: string
+          documento_id: string
+          erro: string | null
+          extracao: Json
+          id: string
+          imagem_path: string | null
+          iniciado_em: string | null
+          numero: number
+          revisoes: number
+          status: string
+          tentativas: number
+          texto: string
+          tokens: number
+        }
+        Insert: {
+          analise_id: string
+          created_at?: string
+          documento_id: string
+          erro?: string | null
+          extracao?: Json
+          id?: string
+          imagem_path?: string | null
+          iniciado_em?: string | null
+          numero: number
+          revisoes?: number
+          status?: string
+          tentativas?: number
+          texto?: string
+          tokens?: number
+        }
+        Update: {
+          analise_id?: string
+          created_at?: string
+          documento_id?: string
+          erro?: string | null
+          extracao?: Json
+          id?: string
+          imagem_path?: string | null
+          iniciado_em?: string | null
+          numero?: number
+          revisoes?: number
+          status?: string
+          tentativas?: number
+          texto?: string
+          tokens?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "analise_paginas_analise_id_fkey"
+            columns: ["analise_id"]
+            isOneToOne: false
+            referencedRelation: "analises"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "analise_paginas_documento_id_fkey"
+            columns: ["documento_id"]
             isOneToOne: false
             referencedRelation: "analise_documentos"
             referencedColumns: ["id"]
@@ -288,6 +373,33 @@ export type Database = {
           },
         ]
       }
+      disciplinas_config: {
+        Row: {
+          ativo: boolean
+          coordenador: string
+          created_at: string
+          id: string
+          nome: string
+          ordem: number
+        }
+        Insert: {
+          ativo?: boolean
+          coordenador: string
+          created_at?: string
+          id: string
+          nome: string
+          ordem?: number
+        }
+        Update: {
+          ativo?: boolean
+          coordenador?: string
+          created_at?: string
+          id?: string
+          nome?: string
+          ordem?: number
+        }
+        Relationships: []
+      }
       etapas: {
         Row: {
           created_at: string
@@ -351,9 +463,14 @@ export type Database = {
           etapa: string
           id: string
           nome: string
+          origem_info: string
           pavimento: string
           quantidade: number | null
+          ref: string
+          setor: string
           status_revisao: string
+          subdisciplina: string
+          subtipo: string
           tipo: string
           unidade: string
           versao_id: string
@@ -369,9 +486,14 @@ export type Database = {
           etapa?: string
           id?: string
           nome: string
+          origem_info?: string
           pavimento?: string
           quantidade?: number | null
+          ref?: string
+          setor?: string
           status_revisao?: string
+          subdisciplina?: string
+          subtipo?: string
           tipo?: string
           unidade?: string
           versao_id: string
@@ -387,9 +509,14 @@ export type Database = {
           etapa?: string
           id?: string
           nome?: string
+          origem_info?: string
           pavimento?: string
           quantidade?: number | null
+          ref?: string
+          setor?: string
           status_revisao?: string
+          subdisciplina?: string
+          subtipo?: string
           tipo?: string
           unidade?: string
           versao_id?: string
@@ -410,6 +537,7 @@ export type Database = {
           elemento_id: string
           id: string
           pagina: number | null
+          pagina_id: string | null
           trecho: string
         }
         Insert: {
@@ -417,6 +545,7 @@ export type Database = {
           elemento_id: string
           id?: string
           pagina?: number | null
+          pagina_id?: string | null
           trecho?: string
         }
         Update: {
@@ -424,6 +553,7 @@ export type Database = {
           elemento_id?: string
           id?: string
           pagina?: number | null
+          pagina_id?: string | null
           trecho?: string
         }
         Relationships: [
@@ -439,6 +569,13 @@ export type Database = {
             columns: ["elemento_id"]
             isOneToOne: false
             referencedRelation: "modelo_elementos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "modelo_fontes_pagina_id_fkey"
+            columns: ["pagina_id"]
+            isOneToOne: false
+            referencedRelation: "analise_paginas"
             referencedColumns: ["id"]
           },
         ]
@@ -668,6 +805,38 @@ export type Database = {
             columns: ["origem_analise_id"]
             isOneToOne: false
             referencedRelation: "analises"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      tipos_documento_config: {
+        Row: {
+          created_at: string
+          disciplina_id: string
+          id: string
+          nome: string
+          ordem: number
+        }
+        Insert: {
+          created_at?: string
+          disciplina_id: string
+          id?: string
+          nome: string
+          ordem?: number
+        }
+        Update: {
+          created_at?: string
+          disciplina_id?: string
+          id?: string
+          nome?: string
+          ordem?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tipos_documento_config_disciplina_id_fkey"
+            columns: ["disciplina_id"]
+            isOneToOne: false
+            referencedRelation: "disciplinas_config"
             referencedColumns: ["id"]
           },
         ]

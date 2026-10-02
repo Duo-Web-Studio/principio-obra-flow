@@ -1,7 +1,7 @@
 import { queryOptions } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import type { Tables } from "@/integrations/supabase/types";
-import { extrairTextoPdf } from "./pdf-text";
+import { extrairPaginasPdf } from "./pdf-text";
 
 export type Analise = Tables<"analises"> & { obras: { nome: string } | null };
 export type Versao = Tables<"analise_versoes">;
@@ -28,7 +28,7 @@ export const analiseQuery = (id: string) =>
       const analise = ok(await supabase.from("analises").select("*, obras(nome)").eq("id", id).single()) as Analise;
       const versoes = ok(await supabase.from("analise_versoes").select("*").eq("analise_id", id).order("numero", { ascending: false }));
       const documentos = ok(
-        await supabase.from("analise_documentos").select("id, analise_id, nome, caminho, formato, disciplina, tipo, paginas, pdf_equivalente_id, created_at").eq("analise_id", id).order("nome"),
+        await supabase.from("analise_documentos").select("id, analise_id, nome, caminho, formato, disciplina, tipo, paginas, pdf_equivalente_id, created_at, tipo_documento_id, consolidado, tokens").eq("analise_id", id).order("nome"),
       );
       return { analise, versoes, documentos };
     },
@@ -41,40 +41,80 @@ export const versaoQuery = (versaoId: string) =>
       const tarefas = ok(await supabase.from("agente_tarefas").select("*").eq("versao_id", versaoId));
       const elementos = ok(await supabase.from("modelo_elementos").select("*, modelo_fontes(*)").eq("versao_id", versaoId).order("etapa").order("nome")) as Elemento[];
       const pendencias = ok(await supabase.from("analise_pendencias").select("*").eq("versao_id", versaoId).order("created_at"));
-      return { tarefas, elementos, pendencias };
+      const relacoes = ok(await supabase.from("modelo_relacoes").select("*").eq("versao_id", versaoId));
+      return { tarefas, elementos, pendencias, relacoes };
+    },
+  });
+
+export type Pagina = Omit<Tables<"analise_paginas">, "texto" | "extracao"> & { itens: number };
+export type DisciplinaConfig = Tables<"disciplinas_config"> & { tipos_documento_config: Tables<"tipos_documento_config">[] };
+
+export const configDocumentalQuery = queryOptions({
+  queryKey: ["ia", "config-documental"],
+  queryFn: async () => {
+    const d = ok(await supabase.from("disciplinas_config").select("*, tipos_documento_config(*)").eq("ativo", true).order("ordem")) as DisciplinaConfig[];
+    return d.map((x) => ({ ...x, tipos_documento_config: [...x.tipos_documento_config].sort((a, b) => a.ordem - b.ordem) }));
+  },
+  staleTime: 5 * 60_000,
+});
+
+export const paginasQuery = (analiseId: string) =>
+  queryOptions({
+    queryKey: ["ia", "paginas", analiseId],
+    queryFn: async () => {
+      const rows = ok(
+        await supabase.from("analise_paginas").select("id, analise_id, documento_id, numero, imagem_path, status, tentativas, revisoes, erro, tokens, iniciado_em, created_at, extracao").eq("analise_id", analiseId).order("numero"),
+      );
+      return rows.map(({ extracao, ...r }) => ({ ...r, itens: Array.isArray((extracao as { itens?: unknown[] })?.itens) ? (extracao as { itens: unknown[] }).itens.length : 0 })) as Pagina[];
     },
   });
 
 const baseNome = (n: string) => n.replace(/\.[^.]+$/, "").toLowerCase();
 
-/** Cria a análise, envia os arquivos e extrai o texto dos PDFs. DWG é vinculado ao PDF de mesmo nome. */
-export async function criarAnalise(obraId: string, nome: string, arquivos: { file: File; disciplina: string }[], onProgresso?: (msg: string) => void) {
+export type ArquivoEnvio = { file: File; disciplina: string; tipoId: string | null; tipoNome: string };
+
+/** Cria a análise, envia os arquivos e registra cada página (texto + imagem). DWG é vinculado ao PDF de mesmo nome. Nenhum arquivo substitui outro. */
+export async function criarAnalise(obraId: string, nome: string, arquivos: ArquivoEnvio[], onProgresso?: (msg: string) => void) {
   const analise = ok(await supabase.from("analises").insert({ obra_id: obraId, nome }).select("id").single());
   const pdfIds = new Map<string, string>();
   const ordenados = [...arquivos].sort((a, b) => Number(a.file.name.toLowerCase().endsWith(".dwg")) - Number(b.file.name.toLowerCase().endsWith(".dwg")));
-  for (const { file, disciplina } of ordenados) {
+  for (const { file, disciplina, tipoId, tipoNome } of ordenados) {
     const formato = file.name.toLowerCase().endsWith(".dwg") ? "dwg" : "pdf";
     onProgresso?.(`Enviando ${file.name}…`);
     const caminho = `${analise.id}/${crypto.randomUUID()}-${file.name.replace(/[^\w.-]+/g, "_")}`;
     ok(await supabase.storage.from("projetos").upload(caminho, file));
-    let texto = "";
-    let paginas = 0;
+    let paginas: Awaited<ReturnType<typeof extrairPaginasPdf>> = [];
     if (formato === "pdf") {
-      onProgresso?.(`Lendo ${file.name}…`);
       try {
-        ({ texto, paginas } = await extrairTextoPdf(file));
+        paginas = await extrairPaginasPdf(file, (n, t) => onProgresso?.(`Indexando ${file.name} — página ${n}/${t}`));
       } catch {
-        texto = "";
+        paginas = [];
       }
     }
     const doc = ok(
       await supabase
         .from("analise_documentos")
-        .insert({ analise_id: analise.id, nome: file.name, caminho, formato, disciplina, texto, paginas, pdf_equivalente_id: formato === "dwg" ? pdfIds.get(baseNome(file.name)) ?? null : null })
+        .insert({
+          analise_id: analise.id, nome: file.name, caminho, formato, disciplina, tipo: tipoNome, tipo_documento_id: tipoId,
+          texto: "", paginas: paginas.length,
+          pdf_equivalente_id: formato === "dwg" ? pdfIds.get(baseNome(file.name)) ?? null : null,
+        })
         .select("id")
         .single(),
     );
     if (formato === "pdf") pdfIds.set(baseNome(file.name), doc.id);
+    const linhas = [];
+    for (const p of paginas) {
+      let imagem_path: string | null = null;
+      if (p.imagem) {
+        onProgresso?.(`Enviando imagem de ${file.name} — página ${p.numero}/${paginas.length}`);
+        const path = `${analise.id}/paginas/${doc.id}-${p.numero}.jpg`;
+        const up = await supabase.storage.from("projetos").upload(path, p.imagem, { contentType: "image/jpeg", upsert: true });
+        if (!up.error) imagem_path = path;
+      }
+      linhas.push({ analise_id: analise.id, documento_id: doc.id, numero: p.numero, texto: p.texto, imagem_path });
+    }
+    for (let i = 0; i < linhas.length; i += 50) ok(await supabase.from("analise_paginas").insert(linhas.slice(i, i + 50)));
   }
   return analise.id;
 }
