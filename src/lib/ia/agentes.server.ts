@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { agenteById, type AgenteId } from "./agentes";
+import { agenteById, COORDENADORES, disciplinaNome, type AgenteId } from "./agentes";
 import { gerarObjeto, type Uso } from "./ai.server";
 import type { Db } from "./db.server";
 
@@ -406,75 +406,381 @@ ${REGRAS}`,
   return { documentos: meus.length, itens: itens.length, relacoes: rels.length, pendencias: r.pendencias.length };
 }
 
-// ---------- Quantitativos ----------
-type Linha = { nome: string; unidade: string; etapa: string; quantidade: number; elementos: string[] };
+// ---------- Utilidades da camada de integração ----------
+const NAO_ID = "Não identificado";
+
+/** Progresso salvo pelo próprio agente incremental em passos anteriores. */
+async function progresso(ctx: Ctx, agente: string): Promise<Record<string, unknown>> {
+  const { data } = await ctx.db.from("agente_tarefas").select("saida").eq("versao_id", ctx.versaoId).eq("agente", agente).maybeSingle();
+  return (data?.saida ?? {}) as Record<string, unknown>;
+}
+
+async function fontesDe(ctx: Ctx, ids: string[]) {
+  const out = new Map<string, { documento_id: string | null; pagina: number | null; pagina_id: string | null; trecho: string }[]>();
+  for (let i = 0; i < ids.length; i += 300) {
+    const { data } = await ctx.db.from("modelo_fontes").select("elemento_id, documento_id, pagina, pagina_id, trecho").in("elemento_id", ids.slice(i, i + 300));
+    for (const f of data ?? []) out.set(f.elemento_id, [...(out.get(f.elemento_id) ?? []), f]);
+  }
+  return out;
+}
+
+const atrTexto = (a: unknown) =>
+  Object.entries((a ?? {}) as Record<string, unknown>)
+    .slice(0, 8)
+    .map(([k, v]) => `${k}: ${String(v)}`)
+    .join("; ");
+
+// ---------- Integrador da obra (Fase 7) ----------
+const INT_LOTE = 200;
+const integradorSchema = z.object({ itens: z.array(z.object({ i: z.number(), pavimento: z.string(), ambiente: z.string() })) });
+
+async function integrador(ctx: Ctx) {
+  const els = (await elementos(ctx)).filter((e) => (COORDENADORES as string[]).includes(e.agente));
+  if (!els.length) return { ignorado: true, motivo: "Nenhum elemento das disciplinas para integrar." };
+  const faltam = els.filter((e) => e.pavimento_ref == null);
+  const feitos = els.filter((e) => e.pavimento_ref != null);
+  const canon = [...new Set(feitos.map((e) => `${e.pavimento_ref} > ${e.ambiente_ref}`))].slice(0, 300);
+  const ambientesArq = [...new Set(els.filter((e) => e.disciplina === "arquitetonico" && e.ambiente).map((e) => `${e.pavimento} > ${e.ambiente}`))].slice(0, 300);
+  const lote = faltam.slice(0, INT_LOTE);
+  if (lote.length) {
+    const r = await gerarObjeto(
+      integradorSchema,
+      `Você é o INTEGRADOR DA OBRA. Recebe elementos de TODAS as disciplinas (arquitetônico, estrutural, hidráulico, elétrico, dados...) e deve colocá-los num modelo único, atribuindo a cada um o pavimento e o ambiente CANÔNICOS da obra.
+- Use preferencialmente os nomes do projeto arquitetônico e os já usados na lista canônica, para que o mesmo ambiente tenha SEMPRE o mesmo nome (ex.: "WC 01", "Banho social" e "Banheiro" no mesmo pavimento = um só ambiente se for o mesmo cômodo).
+- Pavimentos padronizados: "Fundação", "Térreo", "1º pavimento", "2º pavimento", "Cobertura", "Área externa" etc.
+- Elementos que atendem a obra toda ou um pavimento inteiro (quadro geral, reservatório, prumada) recebem ambiente "Geral".
+- Se não for possível determinar, use "${NAO_ID}". Nunca invente ambientes que não existem no projeto.
+Retorne um item para CADA índice i recebido.`,
+      `AMBIENTES DO ARQUITETÔNICO:\n${ambientesArq.join("\n") || "(nenhum)"}\n\nLISTA CANÔNICA JÁ USADA:\n${canon.join("\n") || "(vazia)"}\n\nELEMENTOS (i | disciplina | ref | nome | pavimento informado | ambiente informado):\n${lote.map((e, i) => `${i} | ${e.disciplina} | ${e.ref} | ${e.nome} | ${e.pavimento} | ${e.ambiente}`).join("\n")}`,
+      { uso: ctx.uso },
+    );
+    const grupos = new Map<string, string[]>();
+    const atribuidos = new Set<number>();
+    for (const it of r?.itens ?? []) {
+      const e = lote[it.i];
+      if (!e || atribuidos.has(it.i)) continue;
+      atribuidos.add(it.i);
+      const k = `${it.pavimento.trim() || NAO_ID}\u0000${it.ambiente.trim() || NAO_ID}`;
+      grupos.set(k, [...(grupos.get(k) ?? []), e.id]);
+    }
+    const semResposta = lote.filter((_, i) => !atribuidos.has(i)).map((e) => e.id);
+    if (semResposta.length) grupos.set(`${NAO_ID}\u0000${NAO_ID}`, [...(grupos.get(`${NAO_ID}\u0000${NAO_ID}`) ?? []), ...semResposta]);
+    for (const [k, ids] of grupos) {
+      const [pavimento_ref = NAO_ID, ambiente_ref = NAO_ID] = k.split("\u0000");
+      await ctx.db.from("modelo_elementos").update({ pavimento_ref, ambiente_ref }).in("id", ids);
+    }
+  }
+  const restantes = faltam.length - lote.length;
+  if (restantes > 0) return { continuar: true, integrados: feitos.length + lote.length, restantes };
+  const { data: todos } = await ctx.db.from("modelo_elementos").select("pavimento_ref, ambiente_ref, disciplina").eq("versao_id", ctx.versaoId).not("pavimento_ref", "is", null);
+  const ambientes = new Map<string, Set<string>>();
+  for (const e of todos ?? []) {
+    const k = `${e.pavimento_ref} > ${e.ambiente_ref}`;
+    ambientes.set(k, (ambientes.get(k) ?? new Set()).add(e.disciplina));
+  }
+  const naoId = (todos ?? []).filter((e) => e.ambiente_ref === NAO_ID).length;
+  if (naoId) await pendencia(ctx, "integrador", { tipo: "pergunta", severidade: "media", titulo: `${naoId} elemento(s) sem ambiente identificado`, descricao: "Não foi possível localizar esses elementos num ambiente da obra. Revise na aba Obra integrada." });
+  return { elementos: els.length, ambientes: ambientes.size, multidisciplinares: [...ambientes.values()].filter((s) => s.size > 1).length, sem_ambiente: naoId };
+}
+
+// ---------- Compatibilização entre disciplinas (Fase 8) ----------
+const compatSchema = z.object({ conflitos: z.array(z.object({ severidade: z.string(), titulo: z.string(), descricao: z.string(), refs: z.array(z.string()) })) });
+async function compatibilizacao(ctx: Ctx) {
+  const els = await elementos(ctx);
+  const base = els.filter((e) => (COORDENADORES as string[]).includes(e.agente));
+  const disciplinas = new Set(base.map((e) => e.disciplina));
+  if (disciplinas.size < 2) return { ignorado: true, motivo: "É preciso ao menos duas disciplinas para compatibilizar." };
+  const porAmb = new Map<string, typeof base>();
+  for (const e of base) {
+    const k = `${e.pavimento_ref ?? e.pavimento} > ${e.ambiente_ref ?? e.ambiente}`;
+    porAmb.set(k, [...(porAmb.get(k) ?? []), e]);
+  }
+  let texto = "";
+  for (const [k, lista] of porAmb) {
+    texto += `\n## ${k}\n` + lista.map((e) => `[${e.disciplina}] ${e.ref} | ${e.nome} | ${e.quantidade ?? "-"} ${e.unidade} | ${atrTexto(e.atributos)}`).join("\n");
+    if (texto.length > MAX_CHARS) break;
+  }
+  const r = await gerarObjeto(
+    compatSchema,
+    `Você é o COMPATIBILIZADOR. Recebe o modelo integrado da obra agrupado por pavimento > ambiente, com elementos de todas as disciplinas. Aponte conflitos e divergências REAIS entre disciplinas, por exemplo: ponto hidráulico ou elétrico em ambiente inexistente no arquitetônico; ambiente molhado sem pontos de água/esgoto; tubulação ou prumada atravessando viga/pilar; divergência de cotas, áreas ou pavimentos entre arquitetônico e estrutural; item do memorial sem correspondência no projeto; câmera sem ponto de rede. Nunca corrija silenciosamente. refs: as refs dos elementos envolvidos (de ambos os lados). No máximo 25 conflitos, severidade baixa, media ou alta.`,
+    texto,
+    { uso: ctx.uso, esforco: "medium" },
+  );
+  const porRef = new Map(base.map((e) => [e.ref, e]));
+  const fontes = await fontesDe(ctx, base.map((e) => e.id));
+  const docsLista = await docs(ctx);
+  const nomeDoc = (id: string | null) => docsLista.find((d) => d.id === id)?.nome ?? "documento";
+  let n = 0;
+  for (const c of r?.conflitos.slice(0, 25) ?? []) {
+    const linhas = c.refs.map((ref) => {
+      const e = porRef.get(ref);
+      if (!e) return null;
+      const f = fontes.get(e.id)?.[0];
+      return `• [${disciplinaNome(e.disciplina)}] ${e.ref} ${e.nome}${f ? ` — ${nomeDoc(f.documento_id)}${f.pagina ? `, pág. ${f.pagina}` : ""}` : ""}`;
+    }).filter(Boolean);
+    await pendencia(ctx, "compatibilizacao", { tipo: "inconsistencia", severidade: c.severidade, titulo: c.titulo, descricao: linhas.length ? `${c.descricao}\n\nFontes:\n${linhas.join("\n")}` : c.descricao });
+    const ids = c.refs.map((x) => porRef.get(x)?.id).filter((x): x is string => !!x);
+    for (let i = 1; i < ids.length; i++) await ctx.db.from("modelo_relacoes").insert({ versao_id: ctx.versaoId, origem_id: ids[0]!, destino_id: ids[i]!, tipo: "conflita" });
+    n++;
+  }
+  return { conflitos: n, ambientes: porAmb.size };
+}
+
+// ---------- Decompositor construtivo (Fase 9) ----------
+const DEC_LOTE = 20;
+const decSchema = z.object({
+  itens: z.array(z.object({
+    origem_ref: z.string(),
+    categoria: z.string(),
+    nome: z.string(),
+    etapa: z.string(),
+    unidade: z.string(),
+    quantidade: z.number().nullable(),
+    formula: z.string(),
+    medidas: z.string(),
+    descontos: z.string(),
+    perda: z.number(),
+    origem_info: z.string(),
+  })),
+});
+export type MemoriaCalculo = { formula: string; medidas: string; descontos: string; perda: number; origem_ref: string };
+
+async function decompositor(ctx: Ctx) {
+  const els = (await elementos(ctx)).filter((e) => (COORDENADORES as string[]).includes(e.agente) && e.categoria === "elemento");
+  if (!els.length) return { ignorado: true, motivo: "Nenhum elemento para decompor." };
+  const prog = await progresso(ctx, "decompositor");
+  const feitos = new Set<string>(Array.isArray(prog["feitos"]) ? (prog["feitos"] as string[]) : []);
+  const lote = els.filter((e) => !feitos.has(e.id)).slice(0, DEC_LOTE);
+  let gerados = Number(prog["gerados"] ?? 0);
+  if (lote.length) {
+    const r = await gerarObjeto(
+      decSchema,
+      `Você é o DECOMPOSITOR CONSTRUTIVO de uma construtora brasileira. Para cada elemento recebido, liste os SERVIÇOS de execução e os MATERIAIS necessários, com a memória de cálculo.
+Exemplo: parede de alvenaria 3,20 x 2,80 m com porta 0,80 x 2,10 → serviços: marcação, elevação, chapisco, reboco (2 faces), pintura; materiais: blocos, argamassa de assentamento, cimento, areia.
+- formula: expressão usada (ex.: "(3,20 x 2,80 - 0,80 x 2,10) x 2 faces"); medidas: medidas lidas do projeto usadas; descontos: vãos descontados ou ""; perda: fração de perda aplicada (0.05 = 5%) ou 0.
+- quantidade = resultado SEM a perda. Se faltar medida no projeto, quantidade = null e formula explica o que falta. NUNCA invente medidas.
+- origem_info: "derivado" quando calculado de medidas lidas; "extraido" quando a quantidade estava no projeto; "inferido" quando é dedução sua.
+- categoria: servico ou material. etapa: Fundação, Estrutura, Alvenaria, Instalações hidráulicas, Instalações elétricas, Infraestrutura de dados, Revestimentos, Cobertura, Esquadrias, Pintura, Acabamentos.
+- origem_ref: a ref do elemento de origem. Elementos que são apenas informativos (ambiente, nota) podem não gerar itens.
+${REGRAS}`,
+      lote.map((e) => `${e.ref} | ${disciplinaNome(e.disciplina)} | ${e.tipo}${e.subtipo ? "/" + e.subtipo : ""} | ${e.nome} | ${e.pavimento_ref ?? e.pavimento} > ${e.ambiente_ref ?? e.ambiente} | ${e.quantidade ?? "-"} ${e.unidade} | ${atrTexto(e.atributos)}`).join("\n"),
+      { uso: ctx.uso, esforco: "medium" },
+    );
+    const porRef = new Map(lote.map((e) => [e.ref, e]));
+    const fontes = await fontesDe(ctx, lote.map((e) => e.id));
+    const cont = new Map<string, number>();
+    const linhas = (r?.itens ?? []).filter((it) => porRef.has(it.origem_ref)).map((it) => {
+      const o = porRef.get(it.origem_ref)!;
+      const n = (cont.get(o.id) ?? 0) + 1;
+      cont.set(o.id, n);
+      const memoria: MemoriaCalculo = { formula: it.formula, medidas: it.medidas, descontos: it.descontos, perda: Math.max(0, Math.min(it.perda, 0.5)), origem_ref: o.ref };
+      return {
+        origemId: o.id,
+        row: {
+          versao_id: ctx.versaoId, agente: "decompositor", disciplina: o.disciplina, subdisciplina: o.subdisciplina,
+          categoria: it.categoria === "material" ? "material" : "servico", tipo: it.categoria === "material" ? "material" : "servico", subtipo: "",
+          nome: it.nome, pavimento: o.pavimento, ambiente: o.ambiente, pavimento_ref: o.pavimento_ref, ambiente_ref: o.ambiente_ref, setor: o.setor,
+          etapa: it.etapa || o.etapa, atributos: {}, quantidade: it.quantidade, unidade: it.unidade,
+          confianca: Math.max(0, o.confianca - (it.quantidade == null ? 30 : it.origem_info === "inferido" ? 15 : 5)),
+          origem_info: ORIGENS.includes(it.origem_info) ? it.origem_info : "inferido", ref: `${o.ref}>${n}`, memoria_calculo: memoria,
+        },
+      };
+    });
+    for (let i = 0; i < linhas.length; i += 100) {
+      const bloco = linhas.slice(i, i + 100);
+      const { data: ins, error } = await ctx.db.from("modelo_elementos").insert(bloco.map((b) => b.row)).select("id");
+      if (error) throw error;
+      const rels = ins.map((x, j) => ({ versao_id: ctx.versaoId, origem_id: bloco[j]!.origemId, destino_id: x.id, tipo: "decompoe" }));
+      await ctx.db.from("modelo_relacoes").insert(rels);
+      const fs = ins.flatMap((x, j) => (fontes.get(bloco[j]!.origemId) ?? []).slice(0, 2).map((f) => ({ elemento_id: x.id, documento_id: f.documento_id, pagina: f.pagina, pagina_id: f.pagina_id, trecho: f.trecho })));
+      if (fs.length) await ctx.db.from("modelo_fontes").insert(fs);
+    }
+    gerados += linhas.length;
+    for (const e of lote) feitos.add(e.id);
+  }
+  const restantes = els.filter((e) => !feitos.has(e.id)).length;
+  if (restantes > 0) return { continuar: true, feitos: [...feitos], gerados, restantes };
+  return { feitos: [...feitos], gerados, elementos: els.length };
+}
+
+// ---------- Quantificador com memória de cálculo (Fase 9) ----------
+type Linha = { nome: string; unidade: string; etapa: string; quantidade: number; elementos: string[]; memoria: { ref: string; quantidade: number; formula: string }[] };
 async function quantitativos(ctx: Ctx) {
   const els = await elementos(ctx);
+  const naoIdentificados: { ref: string; nome: string; motivo: string }[] = [];
   const agrupar = (cat: string) => {
     const m = new Map<string, Linha>();
-    for (const e of els.filter((x) => x.categoria === cat && x.quantidade != null)) {
+    for (const e of els.filter((x) => x.categoria === cat)) {
+      const mem = e.memoria_calculo as MemoriaCalculo | null;
+      if (e.quantidade == null) {
+        naoIdentificados.push({ ref: e.ref, nome: e.nome, motivo: mem?.formula || "Quantidade não informada no projeto" });
+        continue;
+      }
       const k = `${e.nome.toLowerCase().trim()}|${e.unidade}`;
-      const l = m.get(k) ?? { nome: e.nome, unidade: e.unidade, etapa: e.etapa, quantidade: 0, elementos: [] };
-      l.quantidade += Number(e.quantidade);
+      const l = m.get(k) ?? { nome: e.nome, unidade: e.unidade, etapa: e.etapa, quantidade: 0, elementos: [], memoria: [] };
+      l.quantidade = Math.round((l.quantidade + Number(e.quantidade)) * 1000) / 1000;
       l.elementos.push(e.id);
+      if (l.memoria.length < 30) l.memoria.push({ ref: e.ref, quantidade: Number(e.quantidade), formula: mem?.formula || (e.origem_info === "extraido" ? "Quantidade lida no projeto" : "") });
       m.set(k, l);
     }
     return [...m.values()];
   };
-  return { materiais: agrupar("material"), servicos: agrupar("servico"), elementos: els.length };
+  const materiais = agrupar("material");
+  const servicos = agrupar("servico");
+  if (naoIdentificados.length) {
+    await pendencia(ctx, "quantitativos", {
+      tipo: "pergunta",
+      severidade: naoIdentificados.length > 10 ? "alta" : "media",
+      titulo: `${naoIdentificados.length} quantidade(s) não identificada(s)`,
+      descricao: `Faltam medidas no projeto para calcular:\n${naoIdentificados.slice(0, 15).map((x) => `• ${x.ref} ${x.nome} — ${x.motivo}`).join("\n")}${naoIdentificados.length > 15 ? `\n… e mais ${naoIdentificados.length - 15}.` : ""}`,
+    });
+  }
+  return { materiais, servicos, nao_identificados: naoIdentificados.slice(0, 200), elementos: els.length };
 }
 
-// ---------- Compatibilização ----------
-const compatSchema = z.object({ conflitos: z.array(z.object({ severidade: z.string(), titulo: z.string(), descricao: z.string() })) });
-async function compatibilizacao(ctx: Ctx) {
-  const els = await elementos(ctx);
-  const disciplinas = new Set(els.map((e) => e.disciplina));
-  if (disciplinas.size < 2) return { ignorado: true, motivo: "É preciso ao menos duas disciplinas para compatibilizar." };
-  const resumo = els.slice(0, 600).map((e) => `[${e.disciplina}] ${e.ref} ${e.nome} | ${e.pavimento} | ${e.ambiente} | ${e.quantidade ?? "-"} ${e.unidade}`).join("\n");
+// ---------- Dependências entre serviços (Fase 10) ----------
+const depSchema = z.object({ pares: z.array(z.object({ antes: z.string(), depois: z.string(), motivo: z.string() })) });
+export type Dependencia = z.infer<typeof depSchema>["pares"][number];
+async function dependencias(ctx: Ctx) {
+  const q = ctx.saidas["quantitativos"] as { servicos: Linha[] } | undefined;
+  const servicos = (q?.servicos ?? []).slice(0, 150);
+  if (servicos.length < 2) return { pares: [] };
   const r = await gerarObjeto(
-    compatSchema,
-    "Você é o agente de compatibilização. Compare os elementos das diferentes disciplinas (Arquitetônico × Estrutural, × Hidráulico, × Elétrico, × Dados; Estrutural × Hidráulico/Elétrico; Hidráulico × Elétrico; Elétrico × Dados) e aponte conflitos e divergências (ambientes sem pontos, pavimentos diferentes, quantidades incoerentes). Nunca corrija silenciosamente. No máximo 20 conflitos, severidade baixa, media ou alta.",
-    resumo,
+    depSchema,
+    "Você é o agente de DEPENDÊNCIAS de obra. Para os serviços listados, indique quais precisam OBRIGATORIAMENTE terminar antes de outros começarem (ex.: fundação antes da estrutura; tubulação embutida antes do reboco; reboco antes da pintura; eletroduto antes da enfiação). Use exatamente os nomes recebidos. Só dependências técnicas reais, sem redundâncias transitivas. No máximo 120 pares.",
+    servicos.map((s) => `${s.nome} (${s.etapa})`).join("\n"),
     { uso: ctx.uso },
   );
-  for (const c of r?.conflitos.slice(0, 20) ?? []) await pendencia(ctx, "compatibilizacao", { tipo: "inconsistencia", ...c });
-  return { conflitos: r?.conflitos.length ?? 0 };
+  const porNome = new Map(servicos.map((s) => [s.nome.toLowerCase().trim(), s]));
+  const limpa = (n: string) => n.replace(/\s*\([^)]*\)\s*$/, "").toLowerCase().trim();
+  const pares = (r?.pares ?? []).filter((p) => porNome.has(limpa(p.antes)) && porNome.has(limpa(p.depois)) && limpa(p.antes) !== limpa(p.depois)).slice(0, 120);
+  const rels = pares.map((p) => ({ versao_id: ctx.versaoId, origem_id: porNome.get(limpa(p.antes))!.elementos[0]!, destino_id: porNome.get(limpa(p.depois))!.elementos[0]!, tipo: "depende" }));
+  for (let i = 0; i < rels.length; i += 200) await ctx.db.from("modelo_relacoes").insert(rels.slice(i, i + 200));
+  return { pares: pares.map((p) => ({ antes: porNome.get(limpa(p.antes))!.nome, depois: porNome.get(limpa(p.depois))!.nome, motivo: p.motivo })) };
 }
 
-// ---------- Auditor (cobertura + rastreabilidade + confiança) ----------
+// ---------- Auditores (Fase 11) ----------
+async function auditorCobertura(ctx: Ctx) {
+  const { data: pags } = await ctx.db.from("analise_paginas").select("status").eq("analise_id", ctx.analiseId);
+  const total = pags?.length ?? 0;
+  const validadas = (pags ?? []).filter((p) => p.status === "validada").length;
+  const els = await elementos(ctx);
+  const fontes = await fontesDe(ctx, els.map((e) => e.id));
+  const docsComElemento = new Set<string>();
+  for (const fs of fontes.values()) for (const f of fs) if (f.documento_id) docsComElemento.add(f.documento_id);
+  const semUso = (await docs(ctx)).filter((d) => d.formato === "pdf" && ((d.consolidado as Consolidado | null)?.itens?.length ?? 0) > 0 && !docsComElemento.has(d.id));
+  for (const d of semUso) await pendencia(ctx, "auditor_cobertura", { tipo: "inconsistencia", severidade: "media", titulo: `Documento sem itens no modelo: ${d.nome}`, descricao: "O documento teve itens lidos, mas nenhum chegou ao modelo da obra. Reprocesse o coordenador da disciplina ou revise a classificação." });
+  const semAmbiente = els.filter((e) => e.ambiente_ref === NAO_ID).length;
+  return { paginas: total, validadas, documentos_sem_uso: semUso.length, sem_ambiente: semAmbiente, completa: total > 0 && validadas === total && semUso.length === 0 };
+}
+
+const tecSchema = z.object({ alertas: z.array(z.object({ severidade: z.string(), titulo: z.string(), descricao: z.string() })) });
+async function auditorTecnico(ctx: Ctx) {
+  const q = ctx.saidas["quantitativos"] as { materiais: Linha[]; servicos: Linha[] } | undefined;
+  const linhas = [...(q?.materiais ?? []), ...(q?.servicos ?? [])];
+  if (!linhas.length) return { ignorado: true, motivo: "Sem quantitativos para auditar." };
+  const { data: obra } = await ctx.db.from("obras").select("nome, tipo, area").eq("id", ctx.obraId).maybeSingle();
+  const r = await gerarObjeto(
+    tecSchema,
+    "Você é o AUDITOR TÉCNICO de uma construtora brasileira. Compare os quantitativos com o porte da obra e aponte valores fora do esperado (ordens de grandeza incoerentes com a área), unidades erradas, materiais incompatíveis entre si ou com o serviço, e itens essenciais claramente ausentes. Seja objetivo e só aponte problemas prováveis. No máximo 15 alertas, severidade baixa, media ou alta.",
+    `Obra: ${obra?.nome ?? ""} · Tipo: ${obra?.tipo ?? ""} · Área: ${obra?.area || "não informada"}\n\n${linhas.slice(0, 400).map((l) => `${l.etapa} | ${l.nome} | ${l.quantidade} ${l.unidade}`).join("\n")}`,
+    { uso: ctx.uso },
+  );
+  for (const a of r?.alertas.slice(0, 15) ?? []) await pendencia(ctx, "auditor_tecnico", { tipo: "inconsistencia", ...a });
+  return { alertas: r?.alertas.length ?? 0 };
+}
+
+async function auditorRastreabilidade(ctx: Ctx) {
+  const els = await elementos(ctx);
+  const fontes = await fontesDe(ctx, els.map((e) => e.id));
+  const sem = els.filter((e) => !fontes.has(e.id) && !e.memoria_calculo && e.origem_info !== "usuario");
+  if (sem.length) {
+    await pendencia(ctx, "auditor_rastreabilidade", {
+      tipo: "inconsistencia",
+      severidade: sem.length > 20 ? "alta" : "media",
+      titulo: `${sem.length} item(ns) sem origem rastreável`,
+      descricao: `Itens sem documento de origem nem memória de cálculo:\n${sem.slice(0, 12).map((e) => `• ${e.ref} ${e.nome}`).join("\n")}${sem.length > 12 ? `\n… e mais ${sem.length - 12}.` : ""}`,
+    });
+  }
+  return { itens: els.length, sem_origem: sem.length, rastreaveis: els.length - sem.length };
+}
+
+// ---------- Auditoria final (confiança + status) ----------
 async function auditor(ctx: Ctx) {
   const els = await elementos(ctx);
-  const ids = els.map((e) => e.id);
-  const comFonte = new Set<string>();
-  for (let i = 0; i < ids.length; i += 300) {
-    const { data: fontes } = await ctx.db.from("modelo_fontes").select("elemento_id").in("elemento_id", ids.slice(i, i + 300));
-    for (const f of fontes ?? []) comFonte.add(f.elemento_id);
-  }
+  const fontes = await fontesDe(ctx, els.map((e) => e.id));
   let ajustados = 0;
   for (const e of els) {
     let c = e.confianca;
-    if (!comFonte.has(e.id)) c -= 20;
+    if (!fontes.has(e.id) && !e.memoria_calculo) c -= 20;
     if (e.categoria !== "elemento" && e.quantidade == null) c -= 15;
     if (!e.unidade && e.quantidade != null) c -= 10;
     if (e.origem_info === "inferido") c -= 10;
+    if (e.ambiente_ref === NAO_ID) c -= 5;
     c = Math.max(0, c);
     if (c !== e.confianca) {
       ajustados++;
+      e.confianca = c;
       await ctx.db.from("modelo_elementos").update({ confianca: c }).eq("id", e.id);
     }
   }
   const media = els.length ? Math.round(els.reduce((s, e) => s + e.confianca, 0) / els.length) : 0;
   if (!els.length) await pendencia(ctx, "auditor", { tipo: "inconsistencia", severidade: "alta", titulo: "Nenhum item identificado", descricao: "Os documentos não geraram itens. Verifique se os PDFs foram enviados nas disciplinas corretas." });
-
-  // Cobertura documental
-  const { data: pags } = await ctx.db.from("analise_paginas").select("status").eq("analise_id", ctx.analiseId);
-  const total = pags?.length ?? 0;
-  const validadas = (pags ?? []).filter((p) => p.status === "validada").length;
-  const semFonte = els.length - [...comFonte].length;
-  const completa = total > 0 && validadas === total;
-  const resumo = `${completa ? "Análise completa" : "Análise concluída com pendências"} · cobertura ${validadas}/${total} páginas validadas`;
+  const cob = ctx.saidas["auditor_cobertura"] as { paginas: number; validadas: number; completa: boolean } | undefined;
+  const ras = ctx.saidas["auditor_rastreabilidade"] as { sem_origem: number } | undefined;
+  const completa = !!cob?.completa && (ras?.sem_origem ?? 0) === 0;
+  const resumo = `${completa ? "Análise completa" : "Análise concluída com pendências"} · cobertura ${cob?.validadas ?? 0}/${cob?.paginas ?? 0} páginas validadas · ${ras?.sem_origem ?? 0} item(ns) sem origem`;
   await ctx.db.from("analise_versoes").update({ confianca: media, resumo }).eq("id", ctx.versaoId);
-  return { ajustados, confianca: media, paginas: total, validadas, sem_origem: semFonte, completa };
+  return { ajustados, confianca: media, completa };
+}
+
+// ---------- Comparador de revisões (Fase 12) ----------
+type ElDiff = { chave: string; ref: string; nome: string; disciplina: string; etapa: string; antes?: string; depois?: string };
+async function comparador(ctx: Ctx) {
+  const { data: v } = await ctx.db.from("analise_versoes").select("numero").eq("id", ctx.versaoId).single();
+  if (!v || v.numero <= 1) return { ignorado: true, motivo: "Primeira versão: não há revisão anterior para comparar." };
+  const { data: ant } = await ctx.db.from("analise_versoes").select("id, numero").eq("analise_id", ctx.analiseId).lt("numero", v.numero).order("numero", { ascending: false }).limit(1).maybeSingle();
+  if (!ant) return { ignorado: true, motivo: "Versão anterior não encontrada." };
+  const { data: velhos } = await ctx.db.from("modelo_elementos").select("*").eq("versao_id", ant.id).neq("agente", "decompositor");
+  const novos = (await elementos(ctx)).filter((e) => e.agente !== "decompositor");
+  const chave = (e: { disciplina: string; ref: string; nome: string }) => `${e.disciplina}|${(e.ref || e.nome).toLowerCase().trim()}`;
+  const desc = (e: { nome: string; quantidade: number | null; unidade: string; atributos: unknown }) => `${e.nome} · ${e.quantidade ?? "-"} ${e.unidade} · ${atrTexto(e.atributos)}`;
+  const mapV = new Map((velhos ?? []).map((e) => [chave(e), e]));
+  const mapN = new Map(novos.map((e) => [chave(e), e]));
+  const base = (e: (typeof novos)[number], k: string): ElDiff => ({ chave: k, ref: e.ref, nome: e.nome, disciplina: e.disciplina, etapa: e.etapa });
+  const adicionados: ElDiff[] = [];
+  const removidos: ElDiff[] = [];
+  const alterados: ElDiff[] = [];
+  for (const [k, e] of mapN) {
+    const o = mapV.get(k);
+    if (!o) adicionados.push(base(e, k));
+    else if (desc(o) !== desc(e)) alterados.push({ ...base(e, k), antes: desc(o), depois: desc(e) });
+  }
+  for (const [k, e] of mapV) if (!mapN.has(k)) removidos.push(base(e, k));
+
+  const q = ctx.saidas["quantitativos"] as { materiais: Linha[]; servicos: Linha[] } | undefined;
+  const { data: tq } = await ctx.db.from("agente_tarefas").select("saida").eq("versao_id", ant.id).eq("agente", "quantitativos").maybeSingle();
+  const qa = (tq?.saida ?? {}) as { materiais?: Linha[]; servicos?: Linha[] };
+  const difQ = (novosL: Linha[] = [], velhosL: Linha[] = []) => {
+    const k = (l: Linha) => `${l.nome.toLowerCase().trim()}|${l.unidade}`;
+    const mv = new Map(velhosL.map((l) => [k(l), l]));
+    const mn = new Map(novosL.map((l) => [k(l), l]));
+    const out: { nome: string; unidade: string; etapa: string; antes: number; depois: number }[] = [];
+    for (const [key, l] of mn) {
+      const a = mv.get(key)?.quantidade ?? 0;
+      if (Math.abs(a - l.quantidade) > 1e-6) out.push({ nome: l.nome, unidade: l.unidade, etapa: l.etapa, antes: a, depois: l.quantidade });
+    }
+    for (const [key, l] of mv) if (!mn.has(key)) out.push({ nome: l.nome, unidade: l.unidade, etapa: l.etapa, antes: l.quantidade, depois: 0 });
+    return out.slice(0, 200);
+  };
+  const materiais = difQ(q?.materiais, qa.materiais);
+  const servicos = difQ(q?.servicos, qa.servicos);
+  const etapas = [...new Set([...adicionados, ...removidos, ...alterados].map((e) => e.etapa).concat(materiais.map((m) => m.etapa), servicos.map((s) => s.etapa)).filter(Boolean))];
+  const diff = { versao_base: ant.numero, versao_nova: v.numero, adicionados: adicionados.slice(0, 300), removidos: removidos.slice(0, 300), alterados: alterados.slice(0, 300) };
+  const impactos = { etapas, materiais, servicos };
+  await ctx.db.from("analise_comparacoes").delete().eq("versao_nova_id", ctx.versaoId);
+  await ctx.db.from("analise_comparacoes").insert({ analise_id: ctx.analiseId, versao_base_id: ant.id, versao_nova_id: ctx.versaoId, diff: JSON.parse(JSON.stringify(diff)), impactos: JSON.parse(JSON.stringify(impactos)) });
+  return { adicionados: adicionados.length, removidos: removidos.length, alterados: alterados.length, etapas: etapas.length };
 }
 
 // ---------- Planejamento ----------
@@ -482,13 +788,18 @@ const planoSchema = z.object({
   etapas: z.array(z.object({ nome: z.string(), duracao_dias: z.number(), servicos: z.array(z.object({ nome: z.string(), duracao_dias: z.number(), quantidade: z.string() })) })),
 });
 export type Plano = z.infer<typeof planoSchema>;
+function linhasPlano(ctx: Ctx, els: { etapa: string; nome: string; quantidade: number | null; unidade: string }[]) {
+  const q = ctx.saidas["quantitativos"] as { servicos?: Linha[] } | undefined;
+  if (q?.servicos?.length) return q.servicos.slice(0, 300).map((s) => `${s.etapa || "?"} | ${s.nome} | ${s.quantidade} ${s.unidade}`);
+  return els.slice(0, 300).map((e) => `${e.etapa || "?"} | ${e.nome} | ${e.quantidade ?? "-"} ${e.unidade}`);
+}
 async function planejamento(ctx: Ctx) {
   const els = (await elementos(ctx)).filter((e) => e.categoria !== "material");
   if (!els.length) return { etapas: [] };
   const r = await gerarObjeto(
     planoSchema,
-    "Você é o agente de planejamento de obras. Organize os serviços em etapas na ordem lógica de execução de uma obra brasileira, considerando as disciplinas reais enviadas. Estime durações realistas em dias úteis (são estimativas). quantidade: texto curto com quantidade e unidade. No máximo 15 etapas e 12 serviços por etapa.",
-    els.slice(0, 300).map((e) => `${e.etapa || "?"} | ${e.nome} | ${e.quantidade ?? "-"} ${e.unidade}`).join("\n"),
+    "Você é o agente de planejamento de obras. Organize os serviços em etapas na ordem lógica de execução de uma obra brasileira, considerando as disciplinas reais enviadas e RESPEITANDO as dependências obrigatórias informadas (o serviço 'antes' deve estar em etapa anterior ou antes na mesma etapa). Estime durações realistas em dias úteis a partir das quantidades (são estimativas). quantidade: texto curto com quantidade e unidade. No máximo 15 etapas e 12 serviços por etapa.",
+    `SERVIÇOS (etapa | nome | quantidade):\n${linhasPlano(ctx, els).join("\n")}\n\nDEPENDÊNCIAS OBRIGATÓRIAS:\n${((ctx.saidas["dependencias"] as { pares?: Dependencia[] } | undefined)?.pares ?? []).map((p) => `${p.antes} -> ${p.depois}`).join("\n") || "(nenhuma)"}`,
     { uso: ctx.uso },
   );
   return { etapas: r?.etapas.slice(0, 15) ?? [] };
@@ -546,7 +857,14 @@ export async function executarAgente(agente: AgenteId, ctx: Ctx): Promise<unknow
     case "triagem": return triagem(ctx);
     case "leitura": return leitura(ctx);
     case "consolidacao": return consolidacao(ctx);
+    case "integrador": return integrador(ctx);
+    case "decompositor": return decompositor(ctx);
     case "quantitativos": return quantitativos(ctx);
+    case "dependencias": return dependencias(ctx);
+    case "auditor_cobertura": return auditorCobertura(ctx);
+    case "auditor_tecnico": return auditorTecnico(ctx);
+    case "auditor_rastreabilidade": return auditorRastreabilidade(ctx);
+    case "comparador": return comparador(ctx);
     case "compatibilizacao": return compatibilizacao(ctx);
     case "auditor": return auditor(ctx);
     case "planejamento": return planejamento(ctx);

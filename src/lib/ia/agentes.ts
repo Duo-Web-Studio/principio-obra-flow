@@ -12,9 +12,16 @@ export type AgenteId =
   | "dados"
   | "complementares"
   | "memoriais"
+  | "integrador"
+  | "decompositor"
   | "quantitativos"
   | "compatibilizacao"
+  | "dependencias"
+  | "auditor_cobertura"
+  | "auditor_tecnico"
+  | "auditor_rastreabilidade"
   | "auditor"
+  | "comparador"
   | "planejamento"
   | "cronograma"
   | "compras"
@@ -44,13 +51,20 @@ export const AGENTES: AgenteDef[] = [
   { id: "dados", nome: "Coordenador Dados / CFTV", descricao: "Reconstrói câmera/ponto → local → infraestrutura → cabo → switch/rack/NVR.", dependsOn: ["consolidacao"], disciplinas: ["dados", "cftv"] },
   { id: "complementares", nome: "Coordenador Complementares", descricao: "Incêndio, SPDA, gás, climatização e demais projetos.", dependsOn: ["consolidacao"], disciplinas: ["incendio", "complementar"] },
   { id: "memoriais", nome: "Coordenador Memoriais", descricao: "Especificações técnicas, memoriais descritivos e listas de materiais.", dependsOn: ["consolidacao"], disciplinas: ["memorial", "especificacao"] },
-  { id: "quantitativos", nome: "Quantitativos", descricao: "Consolida quantidades de materiais e serviços do modelo da obra.", dependsOn: COORDENADORES },
-  { id: "compatibilizacao", nome: "Compatibilização", descricao: "Cruza as disciplinas e aponta conflitos e divergências.", dependsOn: COORDENADORES },
-  { id: "auditor", nome: "Auditor", descricao: "Cobertura documental, rastreabilidade e ajuste de confiança.", dependsOn: ["quantitativos", "compatibilizacao"] },
-  { id: "planejamento", nome: "Planejamento", descricao: "Organiza etapas e serviços em sequência de execução.", dependsOn: ["auditor"] },
+  { id: "integrador", nome: "Integrador da obra", descricao: "Une todas as disciplinas num modelo único por pavimento e ambiente.", dependsOn: COORDENADORES, incremental: true },
+  { id: "compatibilizacao", nome: "Compatibilizador", descricao: "Cruza as disciplinas no modelo integrado e aponta conflitos com as fontes dos dois lados.", dependsOn: ["integrador"] },
+  { id: "decompositor", nome: "Decompositor construtivo", descricao: "Transforma cada elemento em serviços e materiais com memória de cálculo.", dependsOn: ["integrador"], incremental: true },
+  { id: "quantitativos", nome: "Quantificador", descricao: "Consolida quantidades com memória de cálculo e marca medidas não identificadas.", dependsOn: ["decompositor"] },
+  { id: "dependencias", nome: "Dependências", descricao: "Define a ordem obrigatória entre serviços (o que precisa vir antes).", dependsOn: ["quantitativos"] },
+  { id: "auditor_cobertura", nome: "Auditor de cobertura", descricao: "Confere se todas as páginas e elementos chegaram ao modelo.", dependsOn: ["quantitativos", "compatibilizacao"] },
+  { id: "auditor_tecnico", nome: "Auditor técnico", descricao: "Aponta quantidades fora do esperado para a obra e materiais incompatíveis.", dependsOn: ["quantitativos"] },
+  { id: "auditor_rastreabilidade", nome: "Auditor de rastreabilidade", descricao: "Confere se todo item tem fonte ou justificativa de cálculo.", dependsOn: ["quantitativos"] },
+  { id: "auditor", nome: "Auditoria final", descricao: "Ajusta a confiança e define se a análise está completa.", dependsOn: ["auditor_cobertura", "auditor_tecnico", "auditor_rastreabilidade"] },
+  { id: "planejamento", nome: "Planejamento", descricao: "Organiza etapas e serviços respeitando as dependências.", dependsOn: ["auditor", "dependencias"] },
   { id: "cronograma", nome: "Cronograma", descricao: "Calcula datas das etapas a partir do planejamento.", dependsOn: ["planejamento"] },
   { id: "compras", nome: "Compras", descricao: "Agrupa necessidades de compra por etapa e data limite.", dependsOn: ["cronograma", "quantitativos"] },
   { id: "previsao_materiais", nome: "Previsão de materiais", descricao: "Estima materiais com perdas para a obra.", dependsOn: ["quantitativos", "auditor"] },
+  { id: "comparador", nome: "Comparador de revisões", descricao: "Compara com a versão anterior e propaga os impactos.", dependsOn: ["previsao_materiais", "compras"] },
 ];
 
 export const agenteById = (id: string) => AGENTES.find((a) => a.id === id);

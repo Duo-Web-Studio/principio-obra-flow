@@ -12,6 +12,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ConfidenceBadge } from "@/components/analise/ConfidenceBadge";
+import { CompararVersoes, NovaRevisaoButton, ObraIntegrada, Quantitativos } from "@/components/analise/IntegracaoObra";
 import { AGENTES, agenteById, coordenadorDe, disciplinaNome, ORIGEM_INFO, STATUS_PAGINA, type AgenteId } from "@/lib/ia/agentes";
 import {
   analiseQuery, paginasQuery, aprovarConfiaveis, enviarParaObra, responderPendencia, revisarElemento, tentarNovamente, urlDocumento, versaoQuery,
@@ -84,18 +85,24 @@ function Page() {
               <TabsList className="rounded-xl">
                 <TabsTrigger value="cobertura">Disciplinas e cobertura</TabsTrigger>
                 <TabsTrigger value="agentes">Agentes</TabsTrigger>
+                <TabsTrigger value="integrada">Obra integrada</TabsTrigger>
+                <TabsTrigger value="quantitativos">Quantitativos</TabsTrigger>
                 <TabsTrigger value="modelo">Modelo da obra ({vd.elementos.length})</TabsTrigger>
                 <TabsTrigger value="pendencias">Pendências ({vd.pendencias.filter((p) => !p.resolvida).length})</TabsTrigger>
                 <TabsTrigger value="documentos">Documentos ({documentos.length})</TabsTrigger>
                 <TabsTrigger value="versoes">Versões</TabsTrigger>
+                <TabsTrigger value="comparar">Comparar versões</TabsTrigger>
                 <TabsTrigger value="enviar">Enviar para a obra</TabsTrigger>
               </TabsList>
             </div>
             <TabsContent value="cobertura" className="mt-4"><Cobertura documentos={documentos} paginas={paginas} elementos={vd.elementos} pendencias={vd.pendencias} relacoes={vd.relacoes.length} /></TabsContent>
             <TabsContent value="agentes" className="mt-4"><Agentes tarefas={vd.tarefas} analiseId={id} processando={processando} onRetry={() => qc.invalidateQueries({ queryKey: ["ia"] })} versaoId={versao.id} /></TabsContent>
+            <TabsContent value="integrada" className="mt-4"><ObraIntegrada elementos={vd.elementos} /></TabsContent>
+            <TabsContent value="quantitativos" className="mt-4"><Quantitativos tarefas={vd.tarefas} elementos={vd.elementos} documentos={documentos} /></TabsContent>
+            <TabsContent value="comparar" className="mt-4"><CompararVersoes versaoId={versao.id} numero={versao.numero} /></TabsContent>
             <TabsContent value="modelo" className="mt-4"><Modelo elementos={vd.elementos} documentos={documentos} limite={limite} versaoId={versao.id} /></TabsContent>
             <TabsContent value="pendencias" className="mt-4"><Pendencias pendencias={vd.pendencias} /></TabsContent>
-            <TabsContent value="documentos" className="mt-4"><Documentos documentos={documentos} /></TabsContent>
+            <TabsContent value="documentos" className="mt-4"><Documentos documentos={documentos} analiseId={id} bloqueado={processando} onRevisao={() => setVersaoSel(null)} /></TabsContent>
             <TabsContent value="versoes" className="mt-4"><Versoes versoes={versoes} atual={vd.elementos} anterior={vdAnt?.elementos} numero={versao.numero} /></TabsContent>
             <TabsContent value="enviar" className="mt-4">
               <Enviar analiseId={id} obraId={analise.obra_id} enviadaEm={analise.enviada_obra_em} tarefas={vd.tarefas} elementos={vd.elementos} limite={limite} pronta={versao.status === "revisao" && versao.id === versoes[0]?.id} />
@@ -459,7 +466,7 @@ function Pendencias({ pendencias }: { pendencias: Pendencia[] }) {
   );
 }
 
-function Documentos({ documentos }: { documentos: Documento[] }) {
+function Documentos({ documentos, analiseId, bloqueado, onRevisao }: { documentos: Documento[]; analiseId: string; bloqueado: boolean; onRevisao: () => void }) {
   const abrir = async (d: Documento) => {
     try { window.open(await urlDocumento(d.caminho), "_blank", "noopener"); } catch (e) { toast.error(e instanceof Error ? e.message : "Erro ao abrir"); }
   };
@@ -474,7 +481,7 @@ function Documentos({ documentos }: { documentos: Documento[] }) {
               <td>{d.formato === "dwg" ? "—" : disciplinaNome(d.disciplina)}</td>
               <td className="capitalize">{d.tipo || "—"}</td>
               <td className="tabular-nums">{d.paginas || "—"}</td>
-              <td className="text-right"><Button size="sm" variant="ghost" onClick={() => abrir(d)}><ExternalLink className="mr-1 size-3.5" /> Abrir</Button></td>
+              <td className="whitespace-nowrap text-right"><NovaRevisaoButton analiseId={analiseId} documento={d} disabled={bloqueado} onDone={onRevisao} /><Button size="sm" variant="ghost" onClick={() => abrir(d)}><ExternalLink className="mr-1 size-3.5" /> Abrir</Button></td>
             </tr>
           ))}
         </tbody>
