@@ -12,10 +12,10 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ConfidenceBadge } from "@/components/analise/ConfidenceBadge";
-import { AGENTES, agenteById, disciplinaNome, type AgenteId } from "@/lib/ia/agentes";
+import { AGENTES, agenteById, coordenadorDe, disciplinaNome, ORIGEM_INFO, STATUS_PAGINA, type AgenteId } from "@/lib/ia/agentes";
 import {
-  analiseQuery, aprovarConfiaveis, enviarParaObra, responderPendencia, revisarElemento, tentarNovamente, urlDocumento, versaoQuery,
-  type Documento, type Elemento, type Pendencia, type Tarefa,
+  analiseQuery, paginasQuery, aprovarConfiaveis, enviarParaObra, responderPendencia, revisarElemento, tentarNovamente, urlDocumento, versaoQuery,
+  type Documento, type Elemento, type Pagina, type Pendencia, type Tarefa,
 } from "@/lib/ia/ia-api";
 import { executarPasso, iniciarVersao } from "@/lib/ia/orquestrador.functions";
 import { fmtDate } from "@/lib/obras-api";
@@ -47,6 +47,7 @@ function Page() {
   const { data: vd } = useQuery({ ...versaoQuery(versao?.id ?? ""), enabled: !!versao, refetchInterval: processando ? 3000 : false });
   const anterior = data?.versoes.find((v) => v.numero === (versao?.numero ?? 0) - 1);
   const { data: vdAnt } = useQuery({ ...versaoQuery(anterior?.id ?? ""), enabled: !!anterior });
+  const { data: paginas = [] } = useQuery({ ...paginasQuery(id), refetchInterval: processando ? 3000 : false });
 
   useOrquestrador(versao?.id, processando, () => qc.invalidateQueries({ queryKey: ["ia"] }));
 
@@ -77,10 +78,11 @@ function Page() {
 
       {versao && vd && (
         <>
-          <Resumo versao={versao} vd={vd} limite={limite} />
-          <Tabs defaultValue="agentes" className="mt-5">
+          <Resumo versao={versao} vd={vd} limite={limite} paginas={paginas} />
+          <Tabs defaultValue="cobertura" className="mt-5">
             <div className="w-full max-w-full overflow-x-auto pb-1">
               <TabsList className="rounded-xl">
+                <TabsTrigger value="cobertura">Disciplinas e cobertura</TabsTrigger>
                 <TabsTrigger value="agentes">Agentes</TabsTrigger>
                 <TabsTrigger value="modelo">Modelo da obra ({vd.elementos.length})</TabsTrigger>
                 <TabsTrigger value="pendencias">Pendências ({vd.pendencias.filter((p) => !p.resolvida).length})</TabsTrigger>
@@ -89,6 +91,7 @@ function Page() {
                 <TabsTrigger value="enviar">Enviar para a obra</TabsTrigger>
               </TabsList>
             </div>
+            <TabsContent value="cobertura" className="mt-4"><Cobertura documentos={documentos} paginas={paginas} elementos={vd.elementos} pendencias={vd.pendencias} relacoes={vd.relacoes.length} /></TabsContent>
             <TabsContent value="agentes" className="mt-4"><Agentes tarefas={vd.tarefas} analiseId={id} processando={processando} onRetry={() => qc.invalidateQueries({ queryKey: ["ia"] })} versaoId={versao.id} /></TabsContent>
             <TabsContent value="modelo" className="mt-4"><Modelo elementos={vd.elementos} documentos={documentos} limite={limite} versaoId={versao.id} /></TabsContent>
             <TabsContent value="pendencias" className="mt-4"><Pendencias pendencias={vd.pendencias} /></TabsContent>
@@ -133,11 +136,11 @@ function useOrquestrador(versaoId: string | undefined, ativo: boolean, onPasso: 
   }, [versaoId, ativo, passo]);
 }
 
-function Resumo({ versao, vd, limite }: { versao: { numero: number; confianca: number | null; status: string }; vd: { tarefas: Tarefa[]; elementos: Elemento[]; pendencias: Pendencia[] }; limite: number }) {
+function Resumo({ versao, vd, limite, paginas }: { versao: { numero: number; confianca: number | null; status: string; resumo: string }; vd: { tarefas: Tarefa[]; elementos: Elemento[]; pendencias: Pendencia[] }; limite: number; paginas: Pagina[] }) {
   const feitas = vd.tarefas.filter((t) => t.status === "concluido" || t.status === "ignorado").length;
   const revisar = vd.elementos.filter((e) => e.status_revisao === "pendente" && e.confianca < limite).length;
   const cards = [
-    { l: "Versão", v: String(versao.numero) },
+    { l: "Páginas validadas", v: `${paginas.filter((p) => p.status === "validada").length}/${paginas.length}` },
     { l: "Agentes concluídos", v: `${feitas}/${vd.tarefas.length}` },
     { l: "Elementos", v: String(vd.elementos.filter((e) => e.categoria === "elemento").length) },
     { l: "Materiais", v: String(vd.elementos.filter((e) => e.categoria === "material").length) },
@@ -145,6 +148,8 @@ function Resumo({ versao, vd, limite }: { versao: { numero: number; confianca: n
     { l: "Exigem revisão", v: String(revisar) },
   ];
   return (
+    <>
+    {versao.resumo && <p className={cn("mb-3 rounded-xl px-4 py-2 text-sm font-medium", versao.resumo.startsWith("Análise completa") ? "bg-success/10 text-success" : "bg-warning/10")}>{versao.resumo}</p>}
     <div className="grid grid-cols-2 gap-3 md:grid-cols-4 lg:grid-cols-7">
       {cards.map((c) => (
         <div key={c.l} className="surface min-w-0 p-4">
@@ -157,6 +162,7 @@ function Resumo({ versao, vd, limite }: { versao: { numero: number; confianca: n
         <p className="mt-1 text-xs text-muted-foreground">Confiança geral</p>
       </div>
     </div>
+    </>
   );
 }
 
@@ -231,6 +237,89 @@ function Agentes({ tarefas, analiseId, versaoId, processando, onRetry }: { taref
   );
 }
 
+const FINAIS = ["validada", "ilegivel", "erro"];
+const COR_PAGINA: Record<string, string> = {
+  pendente: "bg-line", lendo: "bg-primary/50 animate-pulse", interpretada: "bg-primary/40", revisando: "bg-primary/70 animate-pulse",
+  validada: "bg-success", ilegivel: "bg-warning", erro: "bg-destructive",
+};
+
+function Cobertura({ documentos, paginas, elementos, pendencias, relacoes }: { documentos: Documento[]; paginas: Pagina[]; elementos: Elemento[]; pendencias: Pendencia[]; relacoes: number }) {
+  const [abrir, setAbrir] = useState<string | null>(null);
+  const grupos = new Map<string, Documento[]>();
+  for (const d of documentos.filter((x) => x.formato === "pdf")) {
+    const c = coordenadorDe(d.disciplina) ?? "outros";
+    grupos.set(c, [...(grupos.get(c) ?? []), d]);
+  }
+  if (!grupos.size) return <div className="surface p-8 text-center text-sm text-muted-foreground">Nenhum PDF nesta análise.</div>;
+  return (
+    <div className="grid gap-4">
+      <p className="text-xs text-muted-foreground">{relacoes} relações entre elementos no modelo da obra.</p>
+      {[...grupos.entries()].map(([coord, docs]) => {
+        const ids = new Set(docs.map((d) => d.id));
+        const pg = paginas.filter((p) => ids.has(p.documento_id));
+        const processadas = pg.filter((p) => FINAIS.includes(p.status) || p.status === "interpretada").length;
+        const validadas = pg.filter((p) => p.status === "validada").length;
+        const els = elementos.filter((e) => e.agente === coord);
+        const pend = pendencias.filter((p) => p.agente === coord && !p.resolvida).length + pg.filter((p) => p.status === "ilegivel" || p.status === "erro").length;
+        const terminou = pg.length > 0 && pg.every((p) => FINAIS.includes(p.status));
+        const situacao = !terminou ? "Em processamento" : validadas === pg.length && pend === 0 ? "Concluída" : "Requer revisão";
+        const porTipo = new Map<string, number>();
+        for (const e of els) porTipo.set(e.tipo || "Outros", (porTipo.get(e.tipo || "Outros") ?? 0) + 1);
+        return (
+          <div key={coord} className="surface min-w-0 p-5">
+            <div className="flex flex-wrap items-center gap-3">
+              <p className="font-display min-w-0 flex-1 text-xl font-bold uppercase tracking-wide">{agenteById(coord)?.nome.replace("Coordenador ", "") ?? "Outros"}</p>
+              <span className={cn("rounded-full px-3 py-1 text-xs font-semibold", situacao === "Concluída" ? "bg-success/15 text-success" : situacao === "Requer revisão" ? "bg-warning/15" : "bg-primary/10 text-primary")}>
+                Análise documental: {situacao}
+              </span>
+            </div>
+            <div className="mt-3 grid grid-cols-2 gap-2 text-sm sm:grid-cols-3 lg:grid-cols-6">
+              {[["Documentos", docs.length], ["Páginas", pg.length], ["Processadas", processadas], ["Validadas", validadas], ["Pendências", pend], ["Elementos", els.length]].map(([l, v]) => (
+                <div key={l} className="rounded-xl bg-concrete/50 p-2.5"><p className="font-display text-xl font-bold tabular-nums">{v}</p><p className="text-xs text-muted-foreground">{l}</p></div>
+              ))}
+            </div>
+            {porTipo.size > 0 && (
+              <p className="mt-2 text-xs text-muted-foreground">{[...porTipo.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([t, n]) => `${t}: ${n}`).join(" · ")}</p>
+            )}
+            <div className="mt-4 space-y-3">
+              {docs.map((d) => {
+                const dp = pg.filter((p) => p.documento_id === d.id);
+                const cons = d.consolidado as { itens?: unknown[] } | null;
+                return (
+                  <div key={d.id} className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2 text-sm">
+                      <FileIcon />
+                      <button type="button" className="min-w-0 truncate font-medium hover:underline" onClick={() => setAbrir(abrir === d.id ? null : d.id)}>{d.nome}</button>
+                      <span className="text-xs text-muted-foreground">{d.tipo || disciplinaNome(d.disciplina)} · {dp.filter((p) => p.status === "validada").length}/{dp.length} validadas{cons ? ` · consolidado: ${cons.itens?.length ?? 0} itens` : ""}</span>
+                    </div>
+                    <div className="mt-1.5 flex flex-wrap gap-1">
+                      {dp.map((p) => (
+                        <span key={p.id} title={`Página ${p.numero}: ${STATUS_PAGINA[p.status] ?? p.status} · ${p.itens} itens${p.erro ? ` · ${p.erro}` : ""}`} className={cn("size-3 rounded-sm", COR_PAGINA[p.status] ?? "bg-line")} />
+                      ))}
+                    </div>
+                    {abrir === d.id && (
+                      <ul className="mt-2 grid gap-1 text-xs sm:grid-cols-2 lg:grid-cols-3">
+                        {dp.map((p) => <li key={p.id} className="rounded-lg bg-concrete/40 px-2 py-1">Pág. {p.numero}: {STATUS_PAGINA[p.status] ?? p.status} · {p.itens} itens{p.erro ? <span className="text-destructive"> · {p.erro}</span> : null}</li>)}
+                      </ul>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        );
+      })}
+      <div className="flex flex-wrap gap-3 text-xs text-muted-foreground">
+        {Object.entries(COR_PAGINA).map(([k, c]) => <span key={k} className="flex items-center gap-1"><span className={cn("size-3 rounded-sm", c)} />{STATUS_PAGINA[k]}</span>)}
+      </div>
+    </div>
+  );
+}
+
+function FileIcon() {
+  return <span className="size-2 shrink-0 rounded-full bg-primary" />;
+}
+
 const CATEGORIAS: Record<string, string> = { elemento: "Elemento", material: "Material", servico: "Serviço" };
 
 function Modelo({ elementos, documentos, limite, versaoId }: { elementos: Elemento[]; documentos: Documento[]; limite: number; versaoId: string }) {
@@ -285,7 +374,8 @@ function Modelo({ elementos, documentos, limite, versaoId }: { elementos: Elemen
                   <tr key={e.id} className={cn("bg-card", e.status_revisao === "rejeitado" && "opacity-50")}>
                     <td className="px-3 py-2">
                       <p className="font-medium">{e.nome}</p>
-                      <p className="text-xs text-muted-foreground">{CATEGORIAS[e.categoria]} · {agenteById(e.agente)?.nome}{e.tipo ? ` · ${e.tipo}` : ""}</p>
+                      <p className="text-xs text-muted-foreground">{e.ref ? `${e.ref} · ` : ""}{CATEGORIAS[e.categoria]} · {agenteById(e.agente)?.nome}{e.tipo ? ` · ${e.tipo}` : ""}</p>
+                      <p className={cn("text-[11px]", e.origem_info === "inferido" ? "text-warning" : "text-muted-foreground/80")}>{ORIGEM_INFO[e.origem_info] ?? e.origem_info}{Object.keys((e.atributos as Record<string, string>) ?? {}).length ? ` · ${Object.entries(e.atributos as Record<string, string>).slice(0, 3).map(([k, v]) => `${k}: ${v}`).join(" · ")}` : ""}</p>
                     </td>
                     <td className="px-3 py-2 text-xs text-muted-foreground">{[e.pavimento, e.ambiente].filter(Boolean).join(" · ") || "—"}</td>
                     <td className="px-3 py-2 text-xs">{e.etapa || "—"}</td>
