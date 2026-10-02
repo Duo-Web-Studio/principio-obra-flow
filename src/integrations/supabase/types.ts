@@ -64,6 +64,58 @@ export type Database = {
           },
         ]
       }
+      analise_comparacoes: {
+        Row: {
+          analise_id: string
+          created_at: string
+          diff: Json
+          id: string
+          impactos: Json
+          versao_base_id: string
+          versao_nova_id: string
+        }
+        Insert: {
+          analise_id: string
+          created_at?: string
+          diff?: Json
+          id?: string
+          impactos?: Json
+          versao_base_id: string
+          versao_nova_id: string
+        }
+        Update: {
+          analise_id?: string
+          created_at?: string
+          diff?: Json
+          id?: string
+          impactos?: Json
+          versao_base_id?: string
+          versao_nova_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "analise_comparacoes_analise_id_fkey"
+            columns: ["analise_id"]
+            isOneToOne: false
+            referencedRelation: "analises"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "analise_comparacoes_versao_base_id_fkey"
+            columns: ["versao_base_id"]
+            isOneToOne: false
+            referencedRelation: "analise_versoes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "analise_comparacoes_versao_nova_id_fkey"
+            columns: ["versao_nova_id"]
+            isOneToOne: true
+            referencedRelation: "analise_versoes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       analise_documentos: {
         Row: {
           analise_id: string
@@ -455,6 +507,7 @@ export type Database = {
         Row: {
           agente: string
           ambiente: string
+          ambiente_ref: string | null
           atributos: Json
           categoria: string
           confianca: number
@@ -462,9 +515,11 @@ export type Database = {
           disciplina: string
           etapa: string
           id: string
+          memoria_calculo: Json | null
           nome: string
           origem_info: string
           pavimento: string
+          pavimento_ref: string | null
           quantidade: number | null
           ref: string
           setor: string
@@ -478,6 +533,7 @@ export type Database = {
         Insert: {
           agente: string
           ambiente?: string
+          ambiente_ref?: string | null
           atributos?: Json
           categoria?: string
           confianca?: number
@@ -485,9 +541,11 @@ export type Database = {
           disciplina?: string
           etapa?: string
           id?: string
+          memoria_calculo?: Json | null
           nome: string
           origem_info?: string
           pavimento?: string
+          pavimento_ref?: string | null
           quantidade?: number | null
           ref?: string
           setor?: string
@@ -501,6 +559,7 @@ export type Database = {
         Update: {
           agente?: string
           ambiente?: string
+          ambiente_ref?: string | null
           atributos?: Json
           categoria?: string
           confianca?: number
@@ -508,9 +567,11 @@ export type Database = {
           disciplina?: string
           etapa?: string
           id?: string
+          memoria_calculo?: Json | null
           nome?: string
           origem_info?: string
           pavimento?: string
+          pavimento_ref?: string | null
           quantidade?: number | null
           ref?: string
           setor?: string

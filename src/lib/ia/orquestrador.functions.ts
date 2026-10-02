@@ -7,7 +7,7 @@ const TRAVADA_MS = 6 * 60 * 1000;
 
 /** Cria uma nova versão da análise e sua fila de tarefas. Ao reprocessar, reaproveita os agentes não afetados. */
 export const iniciarVersao = createServerFn({ method: "POST" })
-  .inputValidator((d) => z.object({ analiseId: z.string().uuid(), reprocessar: z.array(z.string()).optional(), motivo: z.string().optional() }).parse(d))
+  .inputValidator((d) => z.object({ analiseId: z.string().uuid(), reprocessar: z.array(z.string()).optional(), motivo: z.string().optional(), documentoId: z.string().uuid().optional() }).parse(d))
   .handler(async ({ data }) => {
     const { dbDoChamador } = await import("./db.server");
     const db = dbDoChamador();
@@ -40,10 +40,13 @@ export const iniciarVersao = createServerFn({ method: "POST" })
       }
       await db.from("agente_tarefas").insert({ versao_id: versao.id, agente: a.id, depende_de: a.dependsOn });
     }
-    if (afetados?.has("leitura")) {
+    if (data.documentoId) {
+      // Nova revisão de um documento: só as páginas novas (já pendentes) são lidas; o resto é reaproveitado.
+      await db.from("analise_documentos").update({ consolidado: null }).eq("id", data.documentoId);
+    } else if (afetados?.has("leitura")) {
       await db.from("analise_paginas").update({ status: "pendente", extracao: {}, tentativas: 0, revisoes: 0, erro: null, iniciado_em: null }).eq("analise_id", an.id);
     }
-    if (afetados?.has("consolidacao") || afetados?.has("leitura")) {
+    if (!data.documentoId && (afetados?.has("consolidacao") || afetados?.has("leitura"))) {
       await db.from("analise_documentos").update({ consolidado: null }).eq("analise_id", an.id);
     }
     await db.from("analises").update({ versao_atual: numero, status: "processando" }).eq("id", an.id);
@@ -89,8 +92,9 @@ export const executarPasso = createServerFn({ method: "POST" })
         const ctx = { db, versaoId: versao.id, analiseId: versao.analise_id, obraId: versao.analises!.obra_id, saidas, uso: { tokens: 0 } };
         const inc = !!agenteById(t.agente)?.incremental;
         const primeira = !inc || !t.iniciado_em || t.status === "erro";
-        await db.from("agente_tarefas").update({ status: "executando", ...(primeira ? { iniciado_em: new Date().toISOString() } : {}), erro: null }).eq("id", t.id);
+        await db.from("agente_tarefas").update({ status: "executando", ...(primeira ? { iniciado_em: new Date().toISOString(), saida: {} } : {}), erro: null }).eq("id", t.id);
         if (primeira) {
+          if (t.agente === "integrador") await db.from("modelo_elementos").update({ pavimento_ref: null, ambiente_ref: null }).eq("versao_id", versao.id);
           const { data: velhos } = await db.from("modelo_elementos").select("id").eq("versao_id", versao.id).eq("agente", t.agente);
           const ids = (velhos ?? []).map((e) => e.id);
           for (let i = 0; i < ids.length; i += 200) {

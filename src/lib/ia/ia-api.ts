@@ -178,3 +178,32 @@ export async function enviarParaObra(analiseId: string, obraId: string, crono: C
   }
   ok(await supabase.from("analises").update({ status: "enviada", enviada_obra_em: new Date().toISOString() }).eq("id", analiseId));
 }
+
+export type Comparacao = Tables<"analise_comparacoes">;
+export const comparacaoQuery = (versaoId: string) =>
+  queryOptions({
+    queryKey: ["ia", "comparacao", versaoId],
+    queryFn: async () => ok(await supabase.from("analise_comparacoes").select("*").eq("versao_nova_id", versaoId).maybeSingle()) as Comparacao | null,
+  });
+
+/** Substitui um PDF por uma nova revisão: envia o arquivo, refaz o inventário de páginas desse documento. O arquivo anterior permanece guardado. */
+export async function enviarRevisaoDocumento(analiseId: string, documentoId: string, file: File, onProgresso?: (msg: string) => void) {
+  const caminho = `${analiseId}/${crypto.randomUUID()}-${file.name.replace(/[^\w.-]+/g, "_")}`;
+  onProgresso?.(`Enviando ${file.name}…`);
+  ok(await supabase.storage.from("projetos").upload(caminho, file));
+  const paginas = await extrairPaginasPdf(file, (n, t) => onProgresso?.(`Indexando página ${n}/${t}`));
+  ok(await supabase.from("analise_paginas").delete().eq("documento_id", documentoId));
+  ok(await supabase.from("analise_documentos").update({ nome: file.name, caminho, paginas: paginas.length, consolidado: null }).eq("id", documentoId));
+  const linhas = [];
+  for (const p of paginas) {
+    let imagem_path: string | null = null;
+    if (p.imagem) {
+      onProgresso?.(`Enviando imagem — página ${p.numero}/${paginas.length}`);
+      const path = `${analiseId}/paginas/${documentoId}-${Date.now()}-${p.numero}.jpg`;
+      const up = await supabase.storage.from("projetos").upload(path, p.imagem, { contentType: "image/jpeg", upsert: true });
+      if (!up.error) imagem_path = path;
+    }
+    linhas.push({ analise_id: analiseId, documento_id: documentoId, numero: p.numero, texto: p.texto, imagem_path });
+  }
+  for (let i = 0; i < linhas.length; i += 50) ok(await supabase.from("analise_paginas").insert(linhas.slice(i, i + 50)));
+}
