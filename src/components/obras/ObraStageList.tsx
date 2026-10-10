@@ -76,6 +76,7 @@ export function ObraStageList({ obra, canEdit, initialOpen }: { obra: ObraView; 
             <StageRow
               key={e.id}
               etapa={{ ...e, numero: i + 1 }}
+              materiais={materiais.filter((m) => m.etapa_id === e.id)}
               canEdit={canEdit}
               open={open === e.id}
               onToggle={() => setOpen(open === e.id ? null : e.id)}
