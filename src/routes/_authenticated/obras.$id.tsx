@@ -12,8 +12,23 @@ import { ObraGantt } from "@/components/obras/ObraGantt";
 import { ObraStageList } from "@/components/obras/ObraStageList";
 import { ObraFormDialog } from "@/components/obras/ObraFormDialog";
 import { formatBRL } from "@/data/mock";
-import { fmtDate, invalidateObras, obrasQuery, updateObra } from "@/lib/obras-api";
+import { fmtDate, invalidateObras, obrasQuery, ultimaSincObraQuery, updateObra } from "@/lib/obras-api";
+import { useQuery } from "@tanstack/react-query";
 import { useSession } from "./route";
+
+function AvisoSinc({ obraId }: { obraId: string }) {
+  const { data } = useQuery(ultimaSincObraQuery(obraId));
+  if (!data) return null;
+  const r = data.resumo as { criados?: number; alterados?: number; removidos?: number; marcados?: number; materiais?: number };
+  return (
+    <div className="surface mb-4 flex flex-wrap items-center gap-3 p-4 text-sm">
+      <p className="min-w-0 flex-1">
+        Planejamento atualizado pela análise <b>{data.analises?.nome ?? ""}</b> em {new Date(data.created_at).toLocaleString("pt-BR")} — {r.criados ?? 0} serviço(s) novos, {r.alterados ?? 0} alterados, {(r.removidos ?? 0) + (r.marcados ?? 0)} removidos, {r.materiais ?? 0} materiais.
+      </p>
+      <Button asChild variant="outline" size="sm" className="rounded-xl"><Link to="/analise-ia/projeto/$id" params={{ id: data.analise_id }}>Ver análise</Link></Button>
+    </div>
+  );
+}
 
 type Tab = "visao-geral" | "etapas" | "cronograma";
 const TABS: Tab[] = ["visao-geral", "etapas", "cronograma"];
@@ -124,6 +139,7 @@ function Page() {
           </TabsList>
         </div>
         <TabsContent value="visao-geral" className="mt-5">
+          <AvisoSinc obraId={obra.id} />
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <StatCard label="Custo previsto" numericValue={obra.custoPrevisto} format={formatBRL} />
             <StatCard label="Etapas" numericValue={obra.etapas.length} delay={0.05} hint={`${servicos} serviço(s)`} />
