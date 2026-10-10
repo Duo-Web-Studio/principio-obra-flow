@@ -15,10 +15,11 @@ import { ConfidenceBadge } from "@/components/analise/ConfidenceBadge";
 import { CompararVersoes, NovaRevisaoButton, ObraIntegrada, Quantitativos } from "@/components/analise/IntegracaoObra";
 import { AGENTES, agenteById, coordenadorDe, disciplinaNome, ORIGEM_INFO, STATUS_PAGINA, type AgenteId } from "@/lib/ia/agentes";
 import {
-  analiseQuery, paginasQuery, aprovarConfiaveis, enviarParaObra, responderPendencia, revisarElemento, tentarNovamente, urlDocumento, versaoQuery,
+  analiseQuery, paginasQuery, aprovarConfiaveis, responderPendencia, revisarElemento, tentarNovamente, urlDocumento, versaoQuery,
   type Documento, type Elemento, type Pagina, type Pendencia, type Tarefa,
 } from "@/lib/ia/ia-api";
 import { executarPasso, iniciarVersao } from "@/lib/ia/orquestrador.functions";
+import { assinaturaPlano, desvincularObra, sincronizarObra, ultimaSincronizacao } from "@/lib/ia/sincronizar-obra";
 import { fmtDate } from "@/lib/obras-api";
 import { cn } from "@/lib/utils";
 
@@ -105,7 +106,7 @@ function Page() {
             <TabsContent value="documentos" className="mt-4"><Documentos documentos={documentos} analiseId={id} bloqueado={processando} onRevisao={() => setVersaoSel(null)} /></TabsContent>
             <TabsContent value="versoes" className="mt-4"><Versoes versoes={versoes} atual={vd.elementos} anterior={vdAnt?.elementos} numero={versao.numero} /></TabsContent>
             <TabsContent value="enviar" className="mt-4">
-              <Enviar analiseId={id} obraId={analise.obra_id} enviadaEm={analise.enviada_obra_em} tarefas={vd.tarefas} elementos={vd.elementos} limite={limite} pronta={versao.status === "revisao" && versao.id === versoes[0]?.id} />
+              <Enviar analiseId={id} obraId={analise.obra_id} versaoId={versao.id} vinculada={analise.vinculada_obra} tarefas={vd.tarefas} elementos={vd.elementos} limite={limite} pronta={versao.status === "revisao" && versao.id === versoes[0]?.id} />
             </TabsContent>
           </Tabs>
         </>
@@ -537,43 +538,67 @@ type CronoEtapa = { nome: string; inicio: string; fim: string; servicos: { nome:
 type MatPrev = { nome: string; unidade: string; etapa: string; quantidade_prevista: number; elementos: string[] };
 type Compra = { nome: string; unidade: string; quantidade: number; comprar_ate: string | null };
 
-function Enviar({ analiseId, obraId, enviadaEm, tarefas, elementos, limite, pronta }: { analiseId: string; obraId: string; enviadaEm: string | null; tarefas: Tarefa[]; elementos: Elemento[]; limite: number; pronta: boolean }) {
+function Enviar({ analiseId, obraId, versaoId, vinculada, tarefas, elementos, limite, pronta }: { analiseId: string; obraId: string; versaoId: string; vinculada: boolean; tarefas: Tarefa[]; elementos: Elemento[]; limite: number; pronta: boolean }) {
   const qc = useQueryClient();
   const [busy, setBusy] = useState(false);
   const saida = (a: string) => tarefas.find((t) => t.agente === a)?.saida as Record<string, unknown> | undefined;
   const crono = (saida("cronograma")?.["etapas"] as CronoEtapa[] | undefined) ?? [];
   const rejeitados = new Set(elementos.filter((e) => e.status_revisao === "rejeitado").map((e) => e.id));
-  const materiais = ((saida("previsao_materiais")?.["materiais"] as MatPrev[] | undefined) ?? []).filter((m) => !m.elementos.every((id) => rejeitados.has(id)));
   const compras = (saida("compras")?.["itens"] as Compra[] | undefined) ?? [];
+  const materiais = ((saida("previsao_materiais")?.["materiais"] as MatPrev[] | undefined) ?? [])
+    .filter((m) => !m.elementos.every((id) => rejeitados.has(id)))
+    .map((m) => ({ ...m, comprar_ate: compras.find((x) => x.nome === m.nome && x.unidade === m.unidade)?.comprar_ate ?? null }));
   const bloqueados = elementos.filter((e) => e.status_revisao === "pendente" && e.confianca < limite).length;
+  const assinatura = assinaturaPlano(crono, materiais);
+  const { data: ultima, refetch } = useQuery({ queryKey: ["ia", "sinc", analiseId], queryFn: () => ultimaSincronizacao(analiseId) });
+  const rodando = useRef(false);
 
-  const enviar = async () => {
+  const sincronizar = async (manual: boolean) => {
+    if (rodando.current) return;
+    rodando.current = true;
     setBusy(true);
     try {
-      await enviarParaObra(analiseId, obraId, crono, materiais);
+      const r = await sincronizarObra(analiseId, obraId, versaoId, crono, materiais);
       await qc.invalidateQueries();
-      toast.success("Etapas, serviços e materiais previstos enviados para a obra.");
+      await refetch();
+      toast.success(manual ? "Análise vinculada: o planejamento da obra foi atualizado." : `Planejamento da obra atualizado: ${r.criados} novos, ${r.alterados} alterados, ${r.materiais} materiais.`);
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Falha ao enviar");
+      toast.error(e instanceof Error ? e.message : "Falha ao atualizar a obra");
     } finally {
+      rodando.current = false;
       setBusy(false);
     }
   };
+
+  const podeSinc = pronta && bloqueados === 0 && crono.length > 0;
+  useEffect(() => {
+    if (vinculada && podeSinc && ultima !== undefined && ultima?.assinatura !== assinatura) void sincronizar(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [vinculada, podeSinc, assinatura, ultima]);
 
   return (
     <div className="grid gap-5 lg:grid-cols-2">
       <div className="surface p-5 lg:col-span-2">
         <div className="flex flex-wrap items-center gap-3">
           <div className="min-w-0 flex-1">
-            <p className="font-semibold">Enviar para a obra</p>
-            <p className="text-sm text-muted-foreground">Cria as etapas e serviços (o cronograma é calculado a partir deles) e salva a lista de materiais previstos. Reenviar substitui o que veio desta análise.</p>
-            {enviadaEm && <p className="mt-1 text-xs text-success">Enviada em {new Date(enviadaEm).toLocaleString("pt-BR")}.</p>}
-            {bloqueados > 0 && <p className="mt-1 text-xs text-destructive">{bloqueados} item(ns) com confiança abaixo de {limite}% precisam de revisão antes do envio.</p>}
-            {!pronta && <p className="mt-1 text-xs text-muted-foreground">Disponível quando a versão mais recente terminar o processamento.</p>}
+            <p className="font-semibold">{vinculada ? "Vinculada à obra" : "Vincular à obra"}</p>
+            <p className="text-sm text-muted-foreground">
+              {vinculada
+                ? "Etapas, serviços e materiais da obra se atualizam sozinhos quando esta análise muda. Ajustes feitos na obra (datas, progresso, responsável) são preservados."
+                : "Cria as etapas, serviços e materiais na obra e mantém o planejamento atualizado automaticamente a cada nova versão ou revisão."}
+            </p>
+            {ultima && <p className="mt-1 text-xs text-success">Última atualização em {new Date(ultima.created_at).toLocaleString("pt-BR")}.</p>}
+            {bloqueados > 0 && <p className="mt-1 text-xs text-destructive">{bloqueados} item(ns) com confiança abaixo de {limite}% precisam de revisão{vinculada ? " para a obra ser atualizada" : " antes de vincular"}.</p>}
+            {!pronta && <p className="mt-1 text-xs text-muted-foreground">{vinculada ? "A obra será atualizada quando o processamento terminar." : "Disponível quando a versão mais recente terminar o processamento."}</p>}
           </div>
-          <Button className="rounded-xl" disabled={!pronta || bloqueados > 0 || busy || crono.length === 0} onClick={enviar}>
-            {busy ? <Loader2 className="mr-2 size-4 animate-spin" /> : <Send className="mr-2 size-4" />} {enviadaEm ? "Reenviar" : "Enviar"} para a obra
-          </Button>
+          {vinculada ? (
+            <Button variant="outline" className="rounded-xl" disabled={busy} onClick={async () => { await desvincularObra(analiseId); await qc.invalidateQueries(); toast.success("Atualizações automáticas desligadas."); }}>Desvincular</Button>
+          ) : (
+            <Button className="rounded-xl" disabled={!podeSinc || busy} onClick={() => sincronizar(true)}>
+              {busy ? <Loader2 className="mr-2 size-4 animate-spin" /> : <Send className="mr-2 size-4" />} Vincular à obra
+            </Button>
+          )}
+          {busy && vinculada && <Loader2 className="size-4 animate-spin text-muted-foreground" />}
           <Button asChild variant="outline" className="rounded-xl"><Link to="/obras/$id" params={{ id: obraId }} search={{ tab: "etapas" }}>Ver obra</Link></Button>
         </div>
       </div>
