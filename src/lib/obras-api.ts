@@ -16,6 +16,8 @@ export interface ServicoView {
   quantidade: string;
   ordem: number;
   status: StatusExec;
+  removidoRevisao: boolean;
+  daAnalise: boolean;
 }
 
 export interface EtapaView {
@@ -103,6 +105,8 @@ export function buildObra(row: ObraRow, imagem: string): ObraView {
           quantidade: s.quantidade,
           ordem: s.ordem,
           status: statusExec(s.progresso, s.inicio, today),
+          removidoRevisao: s.removido_revisao,
+          daAnalise: !!s.origem_analise_id,
         }));
       const inicios = servicos.map((s) => s.inicio).filter(Boolean) as string[];
       const fins = servicos.map((s) => s.fim).filter(Boolean) as string[];
@@ -245,8 +249,23 @@ export async function createServico(etapaId: string, ordem: number, input: Servi
   check(await supabase.from("servicos").insert({ etapa_id: etapaId, ordem, ...input }));
 }
 export async function updateServico(id: string, input: Partial<ServicoInput>) {
-  check(await supabase.from("servicos").update(input).eq("id", id));
+  check(await supabase.from("servicos").update({ ...input, editado_manual: true, removido_revisao: false }).eq("id", id));
 }
 export async function deleteServico(id: string) {
   check(await supabase.from("servicos").delete().eq("id", id));
 }
+
+export const materiaisObraQuery = (obraId: string) =>
+  queryOptions({
+    queryKey: ["obras", "materiais", obraId],
+    queryFn: async () => check<Tables<"obra_materiais_previstos">[]>(await supabase.from("obra_materiais_previstos").select("*").eq("obra_id", obraId).order("material")),
+  });
+
+export const ultimaSincObraQuery = (obraId: string) =>
+  queryOptions({
+    queryKey: ["obras", "sinc", obraId],
+    queryFn: async () =>
+      check<(Tables<"obra_sincronizacoes"> & { analises: { nome: string } | null }) | null>(
+        await supabase.from("obra_sincronizacoes").select("*, analises(nome)").eq("obra_id", obraId).order("created_at", { ascending: false }).limit(1).maybeSingle(),
+      ),
+  });

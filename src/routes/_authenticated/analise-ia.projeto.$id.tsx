@@ -93,7 +93,7 @@ function Page() {
                 <TabsTrigger value="documentos">Documentos ({documentos.length})</TabsTrigger>
                 <TabsTrigger value="versoes">Versões</TabsTrigger>
                 <TabsTrigger value="comparar">Comparar versões</TabsTrigger>
-                <TabsTrigger value="enviar">Enviar para a obra</TabsTrigger>
+                <TabsTrigger value="enviar">Vincular à obra</TabsTrigger>
               </TabsList>
             </div>
             <TabsContent value="cobertura" className="mt-4"><Cobertura documentos={documentos} paginas={paginas} elementos={vd.elementos} pendencias={vd.pendencias} relacoes={vd.relacoes.length} /></TabsContent>

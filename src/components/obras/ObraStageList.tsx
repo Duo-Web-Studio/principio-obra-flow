@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { DndContext, PointerSensor, KeyboardSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
@@ -14,7 +14,7 @@ import { Slider } from "@/components/ui/slider";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { ProgressBar } from "@/components/shared/ProgressBar";
 import {
-  createEtapa, createServico, deleteEtapa, deleteServico, fmtDate, invalidateObras, reorderEtapas, updateEtapa, updateServico,
+  createEtapa, createServico, deleteEtapa, deleteServico, fmtDate, invalidateObras, materiaisObraQuery, reorderEtapas, updateEtapa, updateServico,
   type EtapaView, type ObraView, type ServicoView,
 } from "@/lib/obras-api";
 import { cn } from "@/lib/utils";
@@ -30,6 +30,7 @@ export function ObraStageList({ obra, canEdit, initialOpen }: { obra: ObraView; 
   const [etapaDlg, setEtapaDlg] = useState<EtapaDlg>(null);
   const [servDlg, setServDlg] = useState<ServDlg>(null);
   const [del, setDel] = useState<Del>(null);
+  const { data: materiais = [] } = useQuery(materiaisObraQuery(obra.id));
 
   useEffect(() => setOrder(obra.etapas.map((e) => e.id)), [obra.etapas]);
   const byId = new Map(obra.etapas.map((e) => [e.id, e]));
@@ -140,8 +141,8 @@ export function ObraStageList({ obra, canEdit, initialOpen }: { obra: ObraView; 
   );
 }
 
-function StageRow({ etapa: e, canEdit, open, onToggle, onEdit, onDelete, onAddServico, onEditServico, onDeleteServico }: {
-  etapa: EtapaView; canEdit: boolean; open: boolean; onToggle: () => void; onEdit: () => void; onDelete: () => void;
+function StageRow({ etapa: e, materiais = [], canEdit, open, onToggle, onEdit, onDelete, onAddServico, onEditServico, onDeleteServico }: {
+  etapa: EtapaView; materiais?: { id: string; material: string; quantidade: number; unidade: string; comprar_ate: string | null }[]; canEdit: boolean; open: boolean; onToggle: () => void; onEdit: () => void; onDelete: () => void;
   onAddServico: () => void; onEditServico: (s: ServicoView) => void; onDeleteServico: (s: ServicoView) => void;
 }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: e.id, disabled: !canEdit });
@@ -182,7 +183,7 @@ function StageRow({ etapa: e, canEdit, open, onToggle, onEdit, onDelete, onAddSe
             {e.servicos.map((s) => (
               <div key={s.id} className="flex flex-wrap items-center gap-3 rounded-xl border border-line bg-card p-3">
                 <div className="min-w-0 flex-1 basis-48">
-                  <p className="truncate text-sm font-medium">{s.nome}</p>
+                  <p className="truncate text-sm font-medium">{s.nome}{s.removidoRevisao && <span className="ml-2 rounded-md bg-destructive/10 px-1.5 py-0.5 text-[11px] text-destructive">Removido na revisão</span>}</p>
                   <p className="truncate text-xs text-muted-foreground">
                     {fmtDate(s.inicio)} — {fmtDate(s.fim)}{s.responsavel && ` · ${s.responsavel}`}{s.quantidade && ` · ${s.quantidade}`}
                   </p>
@@ -201,6 +202,20 @@ function StageRow({ etapa: e, canEdit, open, onToggle, onEdit, onDelete, onAddSe
               </div>
             ))}
           </div>
+          {materiais.length > 0 && (
+            <div className="mt-4">
+              <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Materiais previstos ({materiais.length})</p>
+              <ul className="divide-y divide-line rounded-xl border border-line bg-card text-sm">
+                {materiais.map((m) => (
+                  <li key={m.id} className="flex flex-wrap gap-2 px-3 py-2">
+                    <span className="min-w-0 flex-1 truncate">{m.material}</span>
+                    <span className="tabular-nums">{Number(m.quantidade).toLocaleString("pt-BR")} {m.unidade}</span>
+                    {m.comprar_ate && <span className="text-xs text-muted-foreground">comprar até {fmtDate(m.comprar_ate)}</span>}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           {canEdit && (
             <Button variant="outline" size="sm" className="mt-3 rounded-xl" onClick={onAddServico}><Plus /> Adicionar serviço</Button>
           )}
