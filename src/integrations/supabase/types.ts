@@ -394,6 +394,7 @@ export type Database = {
           obra_id: string
           status: string
           versao_atual: number
+          vinculada_obra: boolean
         }
         Insert: {
           created_at?: string
@@ -404,6 +405,7 @@ export type Database = {
           obra_id: string
           status?: string
           versao_atual?: number
+          vinculada_obra?: boolean
         }
         Update: {
           created_at?: string
@@ -414,6 +416,7 @@ export type Database = {
           obra_id?: string
           status?: string
           versao_atual?: number
+          vinculada_obra?: boolean
         }
         Relationships: [
           {
@@ -462,6 +465,7 @@ export type Database = {
           obra_id: string
           ordem: number
           origem_analise_id: string | null
+          origem_ref: string | null
           responsavel: string
         }
         Insert: {
@@ -473,6 +477,7 @@ export type Database = {
           obra_id: string
           ordem?: number
           origem_analise_id?: string | null
+          origem_ref?: string | null
           responsavel?: string
         }
         Update: {
@@ -484,6 +489,7 @@ export type Database = {
           obra_id?: string
           ordem?: number
           origem_analise_id?: string | null
+          origem_ref?: string | null
           responsavel?: string
         }
         Relationships: [
@@ -689,39 +695,55 @@ export type Database = {
       }
       obra_materiais_previstos: {
         Row: {
+          comprar_ate: string | null
           created_at: string
           etapa: string
+          etapa_id: string | null
           id: string
           material: string
           obra_id: string
           origem_analise_id: string | null
           origem_elemento_id: string | null
+          origem_ref: string | null
           quantidade: number
           unidade: string
         }
         Insert: {
+          comprar_ate?: string | null
           created_at?: string
           etapa?: string
+          etapa_id?: string | null
           id?: string
           material: string
           obra_id: string
           origem_analise_id?: string | null
           origem_elemento_id?: string | null
+          origem_ref?: string | null
           quantidade?: number
           unidade?: string
         }
         Update: {
+          comprar_ate?: string | null
           created_at?: string
           etapa?: string
+          etapa_id?: string | null
           id?: string
           material?: string
           obra_id?: string
           origem_analise_id?: string | null
           origem_elemento_id?: string | null
+          origem_ref?: string | null
           quantidade?: number
           unidade?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "obra_materiais_previstos_etapa_id_fkey"
+            columns: ["etapa_id"]
+            isOneToOne: false
+            referencedRelation: "etapas"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "obra_materiais_previstos_obra_id_fkey"
             columns: ["obra_id"]
@@ -734,6 +756,51 @@ export type Database = {
             columns: ["origem_analise_id"]
             isOneToOne: false
             referencedRelation: "analises"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      obra_sincronizacoes: {
+        Row: {
+          analise_id: string
+          assinatura: string
+          created_at: string
+          id: string
+          obra_id: string
+          resumo: Json
+          versao_id: string | null
+        }
+        Insert: {
+          analise_id: string
+          assinatura?: string
+          created_at?: string
+          id?: string
+          obra_id: string
+          resumo?: Json
+          versao_id?: string | null
+        }
+        Update: {
+          analise_id?: string
+          assinatura?: string
+          created_at?: string
+          id?: string
+          obra_id?: string
+          resumo?: Json
+          versao_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "obra_sincronizacoes_analise_id_fkey"
+            columns: ["analise_id"]
+            isOneToOne: false
+            referencedRelation: "analises"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "obra_sincronizacoes_obra_id_fkey"
+            columns: ["obra_id"]
+            isOneToOne: false
+            referencedRelation: "obras"
             referencedColumns: ["id"]
           },
         ]
@@ -816,6 +883,7 @@ export type Database = {
       servicos: {
         Row: {
           created_at: string
+          editado_manual: boolean
           etapa_id: string
           fim: string | null
           id: string
@@ -823,12 +891,17 @@ export type Database = {
           nome: string
           ordem: number
           origem_analise_id: string | null
+          origem_ref: string | null
           progresso: number
           quantidade: string
+          quantidade_num: number | null
+          removido_revisao: boolean
           responsavel: string
+          unidade: string
         }
         Insert: {
           created_at?: string
+          editado_manual?: boolean
           etapa_id: string
           fim?: string | null
           id?: string
@@ -836,12 +909,17 @@ export type Database = {
           nome: string
           ordem?: number
           origem_analise_id?: string | null
+          origem_ref?: string | null
           progresso?: number
           quantidade?: string
+          quantidade_num?: number | null
+          removido_revisao?: boolean
           responsavel?: string
+          unidade?: string
         }
         Update: {
           created_at?: string
+          editado_manual?: boolean
           etapa_id?: string
           fim?: string | null
           id?: string
@@ -849,9 +927,13 @@ export type Database = {
           nome?: string
           ordem?: number
           origem_analise_id?: string | null
+          origem_ref?: string | null
           progresso?: number
           quantidade?: string
+          quantidade_num?: number | null
+          removido_revisao?: boolean
           responsavel?: string
+          unidade?: string
         }
         Relationships: [
           {
