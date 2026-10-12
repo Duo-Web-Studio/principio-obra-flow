@@ -85,6 +85,19 @@ function Page() {
         }
       />
 
+      {ultima && ultimaProcessando && versao && versao.id !== ultima.id && (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/30 bg-primary/5 px-4 py-3 text-sm">
+          <div className="flex items-center gap-2">
+            <Loader2 className="size-4 animate-spin text-primary" />
+            <span>
+              Atualizando para a versão {ultima.numero} ({ultima.motivo}) —{" "}
+              {vdNova ? `${vdNova.tarefas.filter((t) => t.status === "concluido" || t.status === "ignorado").length} de ${vdNova.tarefas.length} etapas` : "carregando…"}.
+              {" "}Você está vendo o resultado da versão {versao.numero} até a nova terminar.
+            </span>
+          </div>
+          <Button size="sm" variant="outline" className="rounded-xl" onClick={() => setVersaoSel(ultima.id)}>Ver andamento</Button>
+        </div>
+      )}
       {versao && vd && (
         <>
           <Resumo versao={versao} vd={vd} limite={limite} paginas={paginas} />
