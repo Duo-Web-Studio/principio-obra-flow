@@ -7,4 +7,6 @@
 - [ ] 6. Relatórios e exportação reais
 - [ ] 7. Configurações: editar disciplinas da Análise IA
 - [ ] 8. Testes B, D, E — aguardando projetos reais do usuário
-- [ ] 9. DWG direto / visualização gráfica — limitação conhecida
+- [ ] 9. Visualização gráfica do projeto (DWG descartado: leitura só por PDF)
+- [x] 10. Somente PDF no envio de projetos
+- [x] 11. Edição completa de itens/memória/pendências da análise + proteção no reprocessamento

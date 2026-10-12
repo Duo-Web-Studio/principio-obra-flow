@@ -41,7 +41,7 @@ export interface AgenteDef {
 export const COORDENADORES: AgenteId[] = ["arquitetonico", "estrutural", "hidraulico", "eletrico", "dados", "complementares", "memoriais"];
 
 export const AGENTES: AgenteDef[] = [
-  { id: "triagem", nome: "Inventário e classificação", descricao: "Registra documentos e páginas, classifica disciplina e tipo, confere PDFs equivalentes aos DWG.", dependsOn: [] },
+  { id: "triagem", nome: "Inventário e classificação", descricao: "Registra documentos e páginas, classifica disciplina e tipo (somente PDF).", dependsOn: [] },
   { id: "leitura", nome: "Leitor e revisor de páginas", descricao: "Lê cada página individualmente (imagem + texto) e uma segunda leitura confere omissões.", dependsOn: ["triagem"], incremental: true },
   { id: "consolidacao", nome: "Consolidador de documentos", descricao: "Une as informações das páginas de cada PDF em elementos únicos e liga referências internas.", dependsOn: ["leitura"], incremental: true },
   { id: "arquitetonico", nome: "Coordenador Arquitetônico", descricao: "Une todos os PDFs arquitetônicos: ambientes, paredes, esquadrias, pisos, revestimentos, cobertura.", dependsOn: ["consolidacao"], disciplinas: ["arquitetonico"] },

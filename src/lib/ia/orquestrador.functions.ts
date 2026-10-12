@@ -37,7 +37,10 @@ export const iniciarVersao = createServerFn({ method: "POST" })
         }
       }
       await db.from("agente_tarefas").insert({ versao_id: versao.id, agente: a.id, depende_de: a.dependsOn });
+      if (anterior) await copiarDoAgente(db, anterior, versao.id, a.id, true);
     }
+    // Itens adicionados à mão pela equipe seguem para a nova versão.
+    if (anterior) await copiarDoAgente(db, anterior, versao.id, "manual");
     if (data.documentoId) {
       // Nova revisão de um documento: só as páginas novas (já pendentes) são lidas; o resto é reaproveitado.
       await db.from("analise_documentos").update({ consolidado: null }).eq("id", data.documentoId);
@@ -51,8 +54,10 @@ export const iniciarVersao = createServerFn({ method: "POST" })
     return { versaoId: versao.id, numero };
   });
 
-async function copiarDoAgente(db: import("./db.server").Db, de: string, para: string, agente: string) {
-  const { data: els } = await db.from("modelo_elementos").select("*, modelo_fontes(*)").eq("versao_id", de).eq("agente", agente);
+async function copiarDoAgente(db: import("./db.server").Db, de: string, para: string, agente: string, soEditados = false) {
+  let q = db.from("modelo_elementos").select("*, modelo_fontes(*)").eq("versao_id", de).eq("agente", agente);
+  if (soEditados) q = q.eq("editado_manual", true);
+  const { data: els } = await q;
   for (const e of els ?? []) {
     const { id: _id, created_at: _c, modelo_fontes, ...resto } = e;
     const { data: novo } = await db.from("modelo_elementos").insert({ ...resto, versao_id: para }).select("id").single();
@@ -60,6 +65,7 @@ async function copiarDoAgente(db: import("./db.server").Db, de: string, para: st
       await db.from("modelo_fontes").insert(modelo_fontes.map(({ id: _f, elemento_id: _e, ...f }) => ({ ...f, elemento_id: novo.id })));
     }
   }
+  if (soEditados) return;
   const { data: pend } = await db.from("analise_pendencias").select("*").eq("versao_id", de).eq("agente", agente);
   if (pend?.length) await db.from("analise_pendencias").insert(pend.map(({ id: _i, created_at: _c, ...p }) => ({ ...p, versao_id: para })));
 }

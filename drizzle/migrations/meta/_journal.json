@@ -22,6 +22,13 @@
       "when": 1791834265609,
       "tag": "0002_estoque_movimentos",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1791834678073,
+      "tag": "0003_elementos_edicao_manual",
+      "breakpoints": true
     }
   ]
 }

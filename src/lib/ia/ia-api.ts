@@ -73,20 +73,19 @@ const baseNome = (n: string) => n.replace(/\.[^.]+$/, "").toLowerCase();
 
 export type ArquivoEnvio = { file: File; disciplina: string; nomeExibicao?: string; descricao?: string };
 
-/** Envia um arquivo e registra cada página (texto + imagem). DWG é vinculado ao PDF de mesmo nome. */
+/** Envia um PDF e registra cada página (texto + imagem). A leitura é somente por PDF. */
 async function enviarDocumento(analiseId: string, a: ArquivoEnvio, pdfIds: Map<string, string>, onProgresso?: (msg: string) => void) {
   const { file, disciplina } = a;
-  const formato = file.name.toLowerCase().endsWith(".dwg") ? "dwg" : "pdf";
+  if (!/\.pdf$/i.test(file.name)) throw new Error(`Apenas PDF: ${file.name}`);
+  const formato = "pdf";
   onProgresso?.(`Enviando ${file.name}…`);
   const caminho = `${analiseId}/${crypto.randomUUID()}-${file.name.replace(/[^\w.-]+/g, "_")}`;
   ok(await supabase.storage.from("projetos").upload(caminho, file));
   let paginas: Awaited<ReturnType<typeof extrairPaginasPdf>> = [];
-  if (formato === "pdf") {
-    try {
-      paginas = await extrairPaginasPdf(file, (n, t) => onProgresso?.(`Indexando ${file.name} — página ${n}/${t}`));
-    } catch {
-      paginas = [];
-    }
+  try {
+    paginas = await extrairPaginasPdf(file, (n, t) => onProgresso?.(`Indexando ${file.name} — página ${n}/${t}`));
+  } catch {
+    paginas = [];
   }
   const doc = ok(
     await supabase
@@ -95,12 +94,11 @@ async function enviarDocumento(analiseId: string, a: ArquivoEnvio, pdfIds: Map<s
         analise_id: analiseId, nome: file.name, caminho, formato, disciplina, tipo: "",
         nome_exibicao: a.nomeExibicao?.trim() || null, descricao: a.descricao?.trim() || null,
         texto: "", paginas: paginas.length,
-        pdf_equivalente_id: formato === "dwg" ? pdfIds.get(baseNome(file.name)) ?? null : null,
       })
       .select("id")
       .single(),
   );
-  if (formato === "pdf") pdfIds.set(baseNome(file.name), doc.id);
+  pdfIds.set(baseNome(file.name), doc.id);
   const linhas = [];
   for (const p of paginas) {
     let imagem_path: string | null = null;
@@ -115,7 +113,7 @@ async function enviarDocumento(analiseId: string, a: ArquivoEnvio, pdfIds: Map<s
   for (let i = 0; i < linhas.length; i += 50) ok(await supabase.from("analise_paginas").insert(linhas.slice(i, i + 50)));
 }
 
-const pdfsPrimeiro = (arquivos: ArquivoEnvio[]) => [...arquivos].sort((a, b) => Number(a.file.name.toLowerCase().endsWith(".dwg")) - Number(b.file.name.toLowerCase().endsWith(".dwg")));
+const pdfsPrimeiro = (arquivos: ArquivoEnvio[]) => arquivos.filter((a) => /\.pdf$/i.test(a.file.name));
 
 /** Cria a análise e envia os arquivos. Nenhum arquivo substitui outro. */
 export async function criarAnalise(obraId: string, nome: string, arquivos: ArquivoEnvio[], onProgresso?: (msg: string) => void) {
@@ -146,18 +144,53 @@ export async function urlDocumento(caminho: string) {
   return data.signedUrl;
 }
 
-export async function revisarElemento(el: Elemento, acao: "aprovado" | "rejeitado" | "corrigido", patch?: { quantidade: number | null; unidade: string; nome: string }) {
-  const depois = { status_revisao: acao, ...(patch ?? {}), ...(acao === "corrigido" ? { confianca: 100 } : {}) };
-  ok(await supabase.from("modelo_elementos").update(depois).eq("id", el.id));
-  ok(
-    await supabase.from("analise_revisoes").insert({
-      elemento_id: el.id,
-      acao,
-      antes: { nome: el.nome, quantidade: el.quantidade, unidade: el.unidade, status_revisao: el.status_revisao },
-      depois,
-    }),
-  );
+export type EdicaoElemento = {
+  nome: string; quantidade: number | null; unidade: string; etapa: string; pavimento: string; ambiente: string;
+  disciplina: string; observacao: string; memoria_calculo?: { formula: string; medidas: string; descontos: string; perda: number; origem_ref?: string } | null;
+};
+const CAMPOS_HIST = ["nome", "quantidade", "unidade", "etapa", "pavimento", "ambiente", "disciplina", "observacao", "memoria_calculo", "status_revisao", "removido_revisao"] as const;
+const instantaneo = (el: Partial<Elemento>) => Object.fromEntries(CAMPOS_HIST.filter((k) => k in el).map((k) => [k, el[k as keyof Elemento] ?? null]));
+const autorAtual = async () => (await supabase.auth.getUser()).data.user?.email ?? "Equipe";
+
+async function registrarRevisao(elementoId: string, acao: string, antes: Record<string, unknown> | null, depois: Record<string, unknown>, observacao = "") {
+  ok(await supabase.from("analise_revisoes").insert({ elemento_id: elementoId, acao, antes: antes as never, depois: depois as never, observacao, autor: await autorAtual() }));
 }
+
+export async function revisarElemento(el: Elemento, acao: "aprovado" | "rejeitado" | "corrigido", patch?: Partial<EdicaoElemento>) {
+  const depois = { status_revisao: acao, ...(patch ?? {}), ...(acao === "corrigido" ? { confianca: 100, editado_manual: true } : {}) };
+  ok(await supabase.from("modelo_elementos").update(depois as never).eq("id", el.id));
+  await registrarRevisao(el.id, acao, instantaneo(el), depois);
+}
+
+/** Exclui da análise (marca como removido na revisão; nada é apagado). */
+export async function removerElemento(el: Elemento, motivo: string) {
+  const depois = { removido_revisao: true, status_revisao: "rejeitado", editado_manual: true };
+  ok(await supabase.from("modelo_elementos").update(depois).eq("id", el.id));
+  await registrarRevisao(el.id, "removido", instantaneo(el), depois, motivo);
+}
+export async function restaurarElemento(el: Elemento) {
+  const depois = { removido_revisao: false, status_revisao: "corrigido" };
+  ok(await supabase.from("modelo_elementos").update(depois).eq("id", el.id));
+  await registrarRevisao(el.id, "restaurado", instantaneo(el), depois);
+}
+
+/** Item que a IA não encontrou, adicionado pela equipe. */
+export async function criarElemento(versaoId: string, categoria: string, dados: EdicaoElemento) {
+  const ref = `manual:${crypto.randomUUID().slice(0, 8)}`;
+  const novo = ok(
+    await supabase.from("modelo_elementos").insert({
+      versao_id: versaoId, agente: "manual", categoria, tipo: "", nome: dados.nome, disciplina: dados.disciplina, pavimento: dados.pavimento, ambiente: dados.ambiente,
+      etapa: dados.etapa, quantidade: dados.quantidade, unidade: dados.unidade, observacao: dados.observacao, memoria_calculo: (dados.memoria_calculo ?? null) as never,
+      atributos: {}, confianca: 100, status_revisao: "corrigido", origem_info: "usuario", ref, editado_manual: true,
+    }).select("id").single(),
+  );
+  await registrarRevisao(novo.id, "adicionado", null, { ...dados });
+}
+
+export const historicoElementoQuery = (elementoId: string) => ({
+  queryKey: ["ia", "historico", elementoId],
+  queryFn: async () => ok(await supabase.from("analise_revisoes").select("*").eq("elemento_id", elementoId).order("created_at", { ascending: false })),
+});
 
 export async function aprovarConfiaveis(versaoId: string, limite: number) {
   ok(await supabase.from("modelo_elementos").update({ status_revisao: "aprovado" }).eq("versao_id", versaoId).eq("status_revisao", "pendente").gte("confianca", limite));
@@ -165,6 +198,9 @@ export async function aprovarConfiaveis(versaoId: string, limite: number) {
 
 export async function responderPendencia(id: string, resposta: string) {
   ok(await supabase.from("analise_pendencias").update({ resposta, resolvida: true }).eq("id", id));
+}
+export async function editarPendencia(id: string, patch: { resposta?: string | null; resolvida?: boolean }) {
+  ok(await supabase.from("analise_pendencias").update(patch).eq("id", id));
 }
 
 export async function tentarNovamente(tarefaId: string) {

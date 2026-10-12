@@ -582,15 +582,18 @@ export type Database = {
           confianca: number
           created_at: string
           disciplina: string
+          editado_manual: boolean
           etapa: string
           id: string
           memoria_calculo: Json | null
           nome: string
+          observacao: string
           origem_info: string
           pavimento: string
           pavimento_ref: string | null
           quantidade: number | null
           ref: string
+          removido_revisao: boolean
           setor: string
           status_revisao: string
           subdisciplina: string
@@ -608,15 +611,18 @@ export type Database = {
           confianca?: number
           created_at?: string
           disciplina?: string
+          editado_manual?: boolean
           etapa?: string
           id?: string
           memoria_calculo?: Json | null
           nome: string
+          observacao?: string
           origem_info?: string
           pavimento?: string
           pavimento_ref?: string | null
           quantidade?: number | null
           ref?: string
+          removido_revisao?: boolean
           setor?: string
           status_revisao?: string
           subdisciplina?: string
@@ -634,15 +640,18 @@ export type Database = {
           confianca?: number
           created_at?: string
           disciplina?: string
+          editado_manual?: boolean
           etapa?: string
           id?: string
           memoria_calculo?: Json | null
           nome?: string
+          observacao?: string
           origem_info?: string
           pavimento?: string
           pavimento_ref?: string | null
           quantidade?: number | null
           ref?: string
+          removido_revisao?: boolean
           setor?: string
           status_revisao?: string
           subdisciplina?: string
