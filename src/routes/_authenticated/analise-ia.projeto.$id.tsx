@@ -46,14 +46,19 @@ function Page() {
   const qc = useQueryClient();
   const { data, isLoading } = useQuery({ ...analiseQuery(id), refetchInterval: (q) => (q.state.data?.analise.status === "processando" ? 4000 : false) });
   const [versaoSel, setVersaoSel] = useState<string | null>(null);
-  const versao = data?.versoes.find((v) => v.id === versaoSel) ?? data?.versoes[0];
+  const ultima = data?.versoes[0];
+  const ultimaProcessando = ultima?.status === "processando";
+  // Enquanto uma nova versão processa, a tela continua mostrando o último resultado pronto (nunca "volta do zero").
+  const ultimaPronta = data?.versoes.find((v) => v.status !== "processando" && v.status !== "erro");
+  const versao = data?.versoes.find((v) => v.id === versaoSel) ?? (ultimaProcessando && ultimaPronta ? ultimaPronta : ultima);
   const processando = versao?.status === "processando";
   const { data: vd } = useQuery({ ...versaoQuery(versao?.id ?? ""), enabled: !!versao, refetchInterval: processando ? 3000 : false });
+  const { data: vdNova } = useQuery({ ...versaoQuery(ultima?.id ?? ""), enabled: !!ultima && ultimaProcessando && versao?.id !== ultima.id, refetchInterval: 4000 });
   const anterior = data?.versoes.find((v) => v.numero === (versao?.numero ?? 0) - 1);
   const { data: vdAnt } = useQuery({ ...versaoQuery(anterior?.id ?? ""), enabled: !!anterior });
-  const { data: paginas = [] } = useQuery({ ...paginasQuery(id), refetchInterval: processando ? 3000 : false });
+  const { data: paginas = [] } = useQuery({ ...paginasQuery(id), refetchInterval: ultimaProcessando ? 3000 : false });
 
-  useOrquestrador(versao?.id, processando, () => qc.invalidateQueries({ queryKey: ["ia"] }));
+  useOrquestrador(ultima?.id, ultimaProcessando, () => qc.invalidateQueries({ queryKey: ["ia"] }));
 
   if (isLoading || !data) return <div className="p-10 text-center text-muted-foreground"><Loader2 className="mx-auto size-6 animate-spin" /></div>;
   const { analise, documentos, versoes } = data;
@@ -80,6 +85,19 @@ function Page() {
         }
       />
 
+      {ultima && ultimaProcessando && versao && versao.id !== ultima.id && (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/30 bg-primary/5 px-4 py-3 text-sm">
+          <div className="flex items-center gap-2">
+            <Loader2 className="size-4 animate-spin text-primary" />
+            <span>
+              Atualizando para a versão {ultima.numero} ({ultima.motivo}) —{" "}
+              {vdNova ? `${vdNova.tarefas.filter((t) => t.status === "concluido" || t.status === "ignorado").length} de ${vdNova.tarefas.length} etapas` : "carregando…"}.
+              {" "}Você está vendo o resultado da versão {versao.numero} até a nova terminar.
+            </span>
+          </div>
+          <Button size="sm" variant="outline" className="rounded-xl" onClick={() => setVersaoSel(ultima.id)}>Ver andamento</Button>
+        </div>
+      )}
       {versao && vd && (
         <>
           <Resumo versao={versao} vd={vd} limite={limite} paginas={paginas} />
@@ -506,7 +524,7 @@ function Documentos({ documentos, analiseId, bloqueado, onRevisao }: { documento
     setBusy("Enviando…");
     try {
       await adicionarDocumentos(analiseId, novos, setBusy);
-      await iniciar({ data: { analiseId, reprocessar: ["triagem"], preservarLeitura: true, motivo: `${novos.length} documento(s) adicionado(s)` } });
+      await iniciar({ data: { analiseId, reprocessar: ["triagem"], disciplinas: [...new Set(novos.map((n) => n.disciplina))], preservarLeitura: true, motivo: `${novos.length} documento(s) adicionado(s)` } });
       onRevisao();
       await qc.invalidateQueries({ queryKey: ["ia"] });
       toast.success("Documentos adicionados. Só os novos arquivos serão lidos.");

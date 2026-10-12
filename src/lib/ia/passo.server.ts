@@ -2,7 +2,11 @@ import { agenteById, type AgenteId } from "./agentes";
 import type { Db } from "./db.server";
 
 const PARALELO = 4;
+/** Tarefas antigas sem reserva (antes do pulso existir). */
 const TRAVADA_MS = 6 * 60 * 1000;
+/** Reserva renovada a cada pulso; se a página/servidor parar, a etapa é retomada em ~90 s. */
+const LEASE_MS = 90 * 1000;
+const PULSO_MS = 30 * 1000;
 
 /** Executa as tarefas prontas (dependências concluídas) de uma versão. */
 export async function executarPassoVersao(db: Db, versaoId: string) {
@@ -16,17 +20,32 @@ export async function executarPassoVersao(db: Db, versaoId: string) {
   const saidas: Record<string, unknown> = Object.fromEntries(lista.filter((t) => ok(t.status)).map((t) => [t.agente, t.saida]));
 
   const agora = Date.now();
-  const prontas = lista
-    .filter((t) => t.status === "pendente" || (t.status === "executando" && t.iniciado_em && agora - Date.parse(t.iniciado_em) > TRAVADA_MS))
+  const expirada = (t: (typeof lista)[number]) =>
+    t.lease_ate ? Date.parse(t.lease_ate) < agora : !!t.iniciado_em && agora - Date.parse(t.iniciado_em) > TRAVADA_MS;
+  const candidatas = lista
+    .filter((t) => t.status === "pendente" || (t.status === "executando" && expirada(t)))
     .filter((t) => t.depende_de.every((d) => ok(status.get(d) ?? "")))
     .slice(0, PARALELO);
+
+  // Reserva atômica: só quem consegue marcar a tarefa a executa (página aberta e agendamento nunca rodam a mesma etapa juntos).
+  const prontas: typeof lista = [];
+  for (const t of candidatas) {
+    const inc = !!agenteById(t.agente)?.incremental;
+    const primeira = !inc || !t.iniciado_em || t.status === "erro";
+    let q = db.from("agente_tarefas")
+      .update({ status: "executando", lease_ate: new Date(agora + LEASE_MS).toISOString(), ...(primeira ? { iniciado_em: new Date().toISOString(), saida: {} } : {}), erro: null })
+      .eq("id", t.id).eq("status", t.status);
+    if (t.status === "executando") q = t.lease_ate ? q.eq("lease_ate", t.lease_ate) : q.is("lease_ate", null);
+    const { data: r } = await q.select("id");
+    if (r?.length) prontas.push(t);
+  }
 
   await Promise.all(
     prontas.map(async (t) => {
       const ctx = { db, versaoId: versao.id, analiseId: versao.analise_id, obraId: versao.analises!.obra_id, saidas, uso: { tokens: 0 } };
       const inc = !!agenteById(t.agente)?.incremental;
       const primeira = !inc || !t.iniciado_em || t.status === "erro";
-      await db.from("agente_tarefas").update({ status: "executando", ...(primeira ? { iniciado_em: new Date().toISOString(), saida: {} } : {}), erro: null }).eq("id", t.id);
+      const pulso = setInterval(() => { void db.from("agente_tarefas").update({ lease_ate: new Date(Date.now() + LEASE_MS).toISOString() }).eq("id", t.id).eq("status", "executando"); }, PULSO_MS);
       if (primeira) {
         if (t.agente === "integrador") await db.from("modelo_elementos").update({ pavimento_ref: null, ambiente_ref: null }).eq("versao_id", versao.id);
         // Edições manuais da equipe são preservadas: não são apagadas ao refazer o agente.
@@ -48,12 +67,14 @@ export async function executarPassoVersao(db: Db, versaoId: string) {
         const ignorado = saida && typeof saida === "object" && saida["ignorado"] === true;
         const continuar = saida && typeof saida === "object" && saida["continuar"] === true;
         const novo = continuar ? "pendente" : ignorado ? "ignorado" : "concluido";
-        await db.from("agente_tarefas").update({ status: novo, saida: JSON.parse(JSON.stringify(saida ?? {})), tokens: (t.tokens ?? 0) + ctx.uso.tokens, ...(continuar ? {} : { finalizado_em: new Date().toISOString() }) }).eq("id", t.id);
+        clearInterval(pulso);
+        await db.from("agente_tarefas").update({ status: novo, lease_ate: null, saida: JSON.parse(JSON.stringify(saida ?? {})), tokens: (t.tokens ?? 0) + ctx.uso.tokens, ...(continuar ? {} : { finalizado_em: new Date().toISOString() }) }).eq("id", t.id);
         status.set(t.agente, novo);
       } catch (e) {
+        clearInterval(pulso);
         console.error(`[agente ${t.agente}]`, e);
         const msg = e instanceof Error ? e.message : "Falha desconhecida";
-        await db.from("agente_tarefas").update({ status: "erro", erro: msg.slice(0, 500), finalizado_em: new Date().toISOString() }).eq("id", t.id);
+        await db.from("agente_tarefas").update({ status: "erro", lease_ate: null, erro: msg.slice(0, 500), finalizado_em: new Date().toISOString() }).eq("id", t.id);
         status.set(t.agente, "erro");
       }
     }),
