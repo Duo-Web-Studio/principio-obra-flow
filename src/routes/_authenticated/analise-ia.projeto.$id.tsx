@@ -103,7 +103,7 @@ function Page() {
             <TabsContent value="integrada" className="mt-4"><ObraIntegrada elementos={vd.elementos} /></TabsContent>
             <TabsContent value="quantitativos" className="mt-4"><Quantitativos tarefas={vd.tarefas} elementos={vd.elementos} documentos={documentos} /></TabsContent>
             <TabsContent value="comparar" className="mt-4"><CompararVersoes versaoId={versao.id} numero={versao.numero} /></TabsContent>
-            <TabsContent value="modelo" className="mt-4"><Modelo elementos={vd.elementos} documentos={documentos} limite={limite} versaoId={versao.id} /></TabsContent>
+            <TabsContent value="modelo" className="mt-4"><Modelo elementos={vd.elementos} documentos={documentos} limite={limite} versaoId={versao.id} analiseId={id} bloqueado={processando} onRecalculo={() => setVersaoSel(null)} /></TabsContent>
             <TabsContent value="pendencias" className="mt-4"><Pendencias pendencias={vd.pendencias} /></TabsContent>
             <TabsContent value="documentos" className="mt-4"><Documentos documentos={documentos} analiseId={id} bloqueado={processando} onRevisao={() => setVersaoSel(null)} /></TabsContent>
             <TabsContent value="versoes" className="mt-4"><Versoes versoes={versoes} atual={vd.elementos} anterior={vdAnt?.elementos} numero={versao.numero} /></TabsContent>
@@ -332,8 +332,20 @@ function FileIcon() {
 
 const CATEGORIAS: Record<string, string> = { elemento: "Elemento", material: "Material", servico: "Serviço" };
 
-function Modelo({ elementos, documentos, limite, versaoId }: { elementos: Elemento[]; documentos: Documento[]; limite: number; versaoId: string }) {
+function Modelo({ elementos, documentos, limite, versaoId, analiseId, bloqueado, onRecalculo }: { elementos: Elemento[]; documentos: Documento[]; limite: number; versaoId: string; analiseId: string; bloqueado: boolean; onRecalculo: () => void }) {
   const qc = useQueryClient();
+  const iniciar = useServerFn(iniciarVersao);
+  const editados = elementos.filter((e) => e.editado_manual).length;
+  const recalcular = async () => {
+    try {
+      await iniciar({ data: { analiseId, reprocessar: ["quantitativos"], preservarLeitura: true, motivo: `Recálculo com ${editados} edição(ões) manual(is)` } });
+      toast.success("Recalculando quantitativos, cronograma e compras com as suas edições.");
+      onRecalculo();
+      qc.invalidateQueries({ queryKey: ["ia"] });
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Não foi possível recalcular.");
+    }
+  };
   const [cat, setCat] = useState("todos");
   const [filtro, setFiltro] = useState("todos");
   const [edit, setEdit] = useState<Elemento | null>(null);
@@ -365,6 +377,7 @@ function Modelo({ elementos, documentos, limite, versaoId }: { elementos: Elemen
         </Select>
         <div className="flex-1" />
         <Button size="sm" variant="outline" className="rounded-lg" onClick={() => setNovoItem(true)}><Plus className="mr-1 size-4" /> Adicionar item</Button>
+        {editados > 0 && <Button size="sm" className="rounded-lg" disabled={bloqueado} onClick={recalcular}><RefreshCw className="mr-1 size-4" /> Recalcular com edições ({editados})</Button>}
         <Button size="sm" variant="outline" className="rounded-lg" onClick={async () => { await aprovarConfiaveis(versaoId, limite); refresh(); toast.success(`Itens com confiança ≥ ${limite}% aprovados.`); }}>
           <Check className="mr-1 size-4" /> Aprovar confiáveis (≥ {limite}%)
         </Button>
