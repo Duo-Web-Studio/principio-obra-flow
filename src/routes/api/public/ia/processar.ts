@@ -11,7 +11,7 @@ export const Route = createFileRoute("/api/public/ia/processar")({
         const { executarPassoVersao } = await import("@/lib/ia/passo.server");
         const db = supabaseAdmin as unknown as import("@/lib/ia/db.server").Db;
         const { data: analises } = await db.from("analises").select("id, versao_atual").eq("status", "processando");
-        const fimEm = Date.now() + 45_000;
+        const fimEm = Date.now() + 25_000;
         let passos = 0;
         for (const a of analises ?? []) {
           const { data: v } = await db.from("analise_versoes").select("id").eq("analise_id", a.id).eq("numero", a.versao_atual).maybeSingle();
