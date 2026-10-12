@@ -1,0 +1,1 @@
+ALTER TABLE public.agente_tarefas ADD COLUMN IF NOT EXISTS lease_ate timestamptz;

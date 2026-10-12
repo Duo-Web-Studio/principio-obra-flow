@@ -506,7 +506,7 @@ function Documentos({ documentos, analiseId, bloqueado, onRevisao }: { documento
     setBusy("Enviando…");
     try {
       await adicionarDocumentos(analiseId, novos, setBusy);
-      await iniciar({ data: { analiseId, reprocessar: ["triagem"], preservarLeitura: true, motivo: `${novos.length} documento(s) adicionado(s)` } });
+      await iniciar({ data: { analiseId, reprocessar: ["triagem"], disciplinas: [...new Set(novos.map((n) => n.disciplina))], preservarLeitura: true, motivo: `${novos.length} documento(s) adicionado(s)` } });
       onRevisao();
       await qc.invalidateQueries({ queryKey: ["ia"] });
       toast.success("Documentos adicionados. Só os novos arquivos serão lidos.");

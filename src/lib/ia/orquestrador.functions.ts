@@ -1,11 +1,11 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { AGENTES, agentesAfetados, type AgenteId } from "./agentes";
+import { AGENTES, agentesAfetados, agentesAfetadosPorDisciplinas, type AgenteId } from "./agentes";
 
 
 /** Cria uma nova versão da análise e sua fila de tarefas. Ao reprocessar, reaproveita os agentes não afetados. */
 export const iniciarVersao = createServerFn({ method: "POST" })
-  .inputValidator((d) => z.object({ analiseId: z.string().uuid(), reprocessar: z.array(z.string()).optional(), motivo: z.string().optional(), documentoId: z.string().uuid().optional(), preservarLeitura: z.boolean().optional() }).parse(d))
+  .inputValidator((d) => z.object({ analiseId: z.string().uuid(), reprocessar: z.array(z.string()).optional(), disciplinas: z.array(z.string()).optional(), motivo: z.string().optional(), documentoId: z.string().uuid().optional(), preservarLeitura: z.boolean().optional() }).parse(d))
   .handler(async ({ data }) => {
     const { dbDoChamador } = await import("./db.server");
     const db = dbDoChamador();
@@ -24,7 +24,10 @@ export const iniciarVersao = createServerFn({ method: "POST" })
       const { data: v } = await db.from("analise_versoes").select("id").eq("analise_id", an.id).eq("numero", an.versao_atual).maybeSingle();
       anterior = v?.id ?? null;
     }
-    const afetados = data.reprocessar?.length && anterior ? agentesAfetados(data.reprocessar as AgenteId[]) : null;
+    // Documentos adicionados: só os coordenadores das disciplinas recebidas refazem (sem disciplina definida, todos).
+    const porDisc = data.disciplinas?.length && !data.disciplinas.includes("nao_classificado") ? agentesAfetadosPorDisciplinas(data.disciplinas) : null;
+    const afetados = !anterior ? null : porDisc ?? (data.reprocessar?.length ? agentesAfetados(data.reprocessar as AgenteId[]) : null);
+    const mapa = new Map<string, string>();
 
     for (const a of AGENTES) {
       const reaproveitar = afetados && !afetados.has(a.id) && anterior;
