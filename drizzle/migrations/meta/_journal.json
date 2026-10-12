@@ -15,6 +15,13 @@
       "when": 1791833288497,
       "tag": "0001_documentos_flexiveis",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1791834265609,
+      "tag": "0002_estoque_movimentos",
+      "breakpoints": true
     }
   ]
 }

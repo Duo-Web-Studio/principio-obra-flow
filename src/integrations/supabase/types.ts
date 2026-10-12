@@ -474,6 +474,50 @@ export type Database = {
         }
         Relationships: []
       }
+      estoque_movimentos: {
+        Row: {
+          created_at: string
+          data: string
+          id: string
+          material: string
+          obra_id: string
+          observacao: string
+          quantidade: number
+          tipo: string
+          unidade: string
+        }
+        Insert: {
+          created_at?: string
+          data?: string
+          id?: string
+          material: string
+          obra_id: string
+          observacao?: string
+          quantidade: number
+          tipo: string
+          unidade?: string
+        }
+        Update: {
+          created_at?: string
+          data?: string
+          id?: string
+          material?: string
+          obra_id?: string
+          observacao?: string
+          quantidade?: number
+          tipo?: string
+          unidade?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "estoque_movimentos_obra_id_fkey"
+            columns: ["obra_id"]
+            isOneToOne: false
+            referencedRelation: "obras"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       etapas: {
         Row: {
           created_at: string
