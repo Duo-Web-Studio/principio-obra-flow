@@ -108,3 +108,10 @@ export const ORIGEM_INFO: Record<string, string> = { extraido: "Extraído do pro
 export const STATUS_PAGINA: Record<string, string> = {
   pendente: "Aguardando", lendo: "Lendo", interpretada: "Interpretada", revisando: "Validando", validada: "Validada", ilegivel: "Ilegível", erro: "Erro",
 };
+
+/** Ao adicionar documentos: refaz triagem/leitura/consolidação e etapas finais, mas só os coordenadores das disciplinas recebidas. */
+export function agentesAfetadosPorDisciplinas(disciplinas: string[]): Set<AgenteId> {
+  const out = agentesAfetados(["triagem"]);
+  for (const a of AGENTES) if (a.disciplinas && !a.disciplinas.some((d) => disciplinas.includes(d))) out.delete(a.id);
+  return out;
+}
