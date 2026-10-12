@@ -336,8 +336,9 @@ function Modelo({ elementos, documentos, limite, versaoId }: { elementos: Elemen
   const [cat, setCat] = useState("todos");
   const [filtro, setFiltro] = useState("todos");
   const [edit, setEdit] = useState<Elemento | null>(null);
+  const [novoItem, setNovoItem] = useState(false);
   const docNome = (id: string | null) => documentos.find((d) => d.id === id)?.nome ?? "—";
-  const lista = elementos.filter((e) => (cat === "todos" || e.categoria === cat) && (filtro === "todos" || (filtro === "revisar" ? e.status_revisao === "pendente" && e.confianca < limite : e.status_revisao === filtro)));
+  const lista = elementos.filter((e) => (cat === "todos" || e.categoria === cat) && (filtro === "todos" || (filtro === "revisar" ? e.status_revisao === "pendente" && e.confianca < limite : filtro === "editados" ? e.editado_manual : filtro === "removidos" ? e.removido_revisao : e.status_revisao === filtro)));
   const refresh = () => qc.invalidateQueries({ queryKey: ["ia", "versao", versaoId] });
   const acao = async (e: Elemento, a: "aprovado" | "rejeitado") => { await revisarElemento(e, a); refresh(); };
 
@@ -357,9 +358,12 @@ function Modelo({ elementos, documentos, limite, versaoId }: { elementos: Elemen
             <SelectItem value="aprovado">Aprovados</SelectItem>
             <SelectItem value="corrigido">Corrigidos</SelectItem>
             <SelectItem value="rejeitado">Rejeitados</SelectItem>
+            <SelectItem value="editados">Editados manualmente</SelectItem>
+            <SelectItem value="removidos">Excluídos</SelectItem>
           </SelectContent>
         </Select>
         <div className="flex-1" />
+        <Button size="sm" variant="outline" className="rounded-lg" onClick={() => setNovoItem(true)}><Plus className="mr-1 size-4" /> Adicionar item</Button>
         <Button size="sm" variant="outline" className="rounded-lg" onClick={async () => { await aprovarConfiaveis(versaoId, limite); refresh(); toast.success(`Itens com confiança ≥ ${limite}% aprovados.`); }}>
           <Check className="mr-1 size-4" /> Aprovar confiáveis (≥ {limite}%)
         </Button>
@@ -380,9 +384,9 @@ function Modelo({ elementos, documentos, limite, versaoId }: { elementos: Elemen
                 const f = e.modelo_fontes[0];
                 const bloqueado = e.status_revisao === "pendente" && e.confianca < limite;
                 return (
-                  <tr key={e.id} className={cn("bg-card", e.status_revisao === "rejeitado" && "opacity-50")}>
+                  <tr key={e.id} className={cn("bg-card", (e.status_revisao === "rejeitado" || e.removido_revisao) && "opacity-50")}>
                     <td className="px-3 py-2">
-                      <p className="font-medium">{e.nome}</p>
+                      <p className={cn("font-medium", e.removido_revisao && "line-through")}>{e.nome}{e.editado_manual && <span className="ml-2 rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold text-primary">Editado manualmente</span>}{e.removido_revisao && <span className="ml-2 text-[10px] font-semibold text-destructive">Excluído</span>}</p>
                       <p className="text-xs text-muted-foreground">{e.ref ? `${e.ref} · ` : ""}{CATEGORIAS[e.categoria]} · {agenteById(e.agente)?.nome}{e.tipo ? ` · ${e.tipo}` : ""}</p>
                       <p className={cn("text-[11px]", e.origem_info === "inferido" ? "text-warning" : "text-muted-foreground/80")}>{ORIGEM_INFO[e.origem_info] ?? e.origem_info}{Object.keys((e.atributos as Record<string, string>) ?? {}).length ? ` · ${Object.entries(e.atributos as Record<string, string>).slice(0, 3).map(([k, v]) => `${k}: ${v}`).join(" · ")}` : ""}</p>
                     </td>
@@ -397,8 +401,12 @@ function Modelo({ elementos, documentos, limite, versaoId }: { elementos: Elemen
                       <div className="flex justify-end gap-1">
                         {e.status_revisao !== "pendente" && <span className="mr-1 self-center text-xs capitalize text-muted-foreground">{e.status_revisao}</span>}
                         <Button size="icon" variant="ghost" className="size-7" aria-label="Aprovar" onClick={() => acao(e, "aprovado")}><Check className="size-4 text-success" /></Button>
-                        <Button size="icon" variant="ghost" className="size-7" aria-label="Corrigir" onClick={() => setEdit(e)}><Pencil className="size-3.5" /></Button>
-                        <Button size="icon" variant="ghost" className="size-7" aria-label="Rejeitar" onClick={() => acao(e, "rejeitado")}><X className="size-4 text-destructive" /></Button>
+                        <Button size="icon" variant="ghost" className="size-7" aria-label="Editar" onClick={() => setEdit(e)}><Pencil className="size-3.5" /></Button>
+                        {e.removido_revisao ? (
+                          <Button size="icon" variant="ghost" className="size-7" aria-label="Restaurar" onClick={async () => { await restaurarElemento(e); refresh(); }}><RefreshCw className="size-3.5" /></Button>
+                        ) : (
+                          <Button size="icon" variant="ghost" className="size-7" aria-label="Excluir" onClick={async () => { const m = window.prompt(`Excluir "${e.nome}" da análise? Informe o motivo (opcional):`); if (m === null) return; await removerElemento(e, m); refresh(); }}><X className="size-4 text-destructive" /></Button>
+                        )}
                       </div>
                     </td>
                   </tr>
@@ -408,33 +416,8 @@ function Modelo({ elementos, documentos, limite, versaoId }: { elementos: Elemen
           </table>
         </div>
       )}
-      {edit && <Corrigir el={edit} onClose={() => setEdit(null)} onSaved={refresh} />}
+      {(edit || novoItem) && <EditarElemento el={edit} versaoId={versaoId} onClose={() => { setEdit(null); setNovoItem(false); }} onSaved={refresh} />}
     </div>
-  );
-}
-
-function Corrigir({ el, onClose, onSaved }: { el: Elemento; onClose: () => void; onSaved: () => void }) {
-  const [nome, setNome] = useState(el.nome);
-  const [qtd, setQtd] = useState(el.quantidade != null ? String(el.quantidade) : "");
-  const [un, setUn] = useState(el.unidade);
-  return (
-    <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="rounded-2xl">
-        <DialogHeader><DialogTitle>Corrigir item</DialogTitle></DialogHeader>
-        <div className="grid gap-3">
-          <Input value={nome} onChange={(e) => setNome(e.target.value)} className="rounded-xl" aria-label="Nome" />
-          <div className="grid grid-cols-2 gap-3">
-            <Input value={qtd} onChange={(e) => setQtd(e.target.value)} inputMode="decimal" placeholder="Quantidade" className="rounded-xl" />
-            <Input value={un} onChange={(e) => setUn(e.target.value)} placeholder="Unidade" className="rounded-xl" />
-          </div>
-          {el.modelo_fontes[0]?.trecho && <p className="rounded-xl bg-concrete/50 p-3 text-xs text-muted-foreground">Origem: “{el.modelo_fontes[0].trecho}”</p>}
-        </div>
-        <DialogFooter>
-          <Button variant="ghost" onClick={onClose}>Cancelar</Button>
-          <Button onClick={async () => { await revisarElemento(el, "corrigido", { nome, unidade: un, quantidade: qtd ? Number(qtd.replace(",", ".")) : null }); onSaved(); onClose(); }}>Salvar correção</Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
   );
 }
 
@@ -453,11 +436,15 @@ function Pendencias({ pendencias }: { pendencias: Pendencia[] }) {
               <p className="break-words text-xs text-muted-foreground">{p.descricao}</p>
               <p className="mt-1 text-[11px] text-muted-foreground/80">{p.tipo === "pergunta" ? "Pergunta" : "Inconsistência"} · severidade {p.severidade} · {agenteById(p.agente)?.nome}</p>
               {p.resolvida ? (
-                <p className="mt-2 text-xs"><b>Resposta:</b> {p.resposta}</p>
+                <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
+                  <p className="min-w-0 flex-1 break-words"><b>Resposta:</b> {p.resposta || "—"}</p>
+                  <Button size="sm" variant="ghost" className="h-7 rounded-lg" onClick={async () => { setResp({ ...resp, [p.id]: p.resposta ?? "" }); await editarPendencia(p.id, { resolvida: false }); qc.invalidateQueries({ queryKey: ["ia", "versao"] }); }}>Reabrir / editar</Button>
+                </div>
               ) : (
                 <div className="mt-2 flex gap-2">
                   <Input value={resp[p.id] ?? ""} onChange={(e) => setResp({ ...resp, [p.id]: e.target.value })} placeholder="Responder ou registrar a decisão…" className="h-9 rounded-lg" />
                   <Button size="sm" className="rounded-lg" disabled={!resp[p.id]} onClick={async () => { await responderPendencia(p.id, resp[p.id]!); qc.invalidateQueries({ queryKey: ["ia", "versao"] }); }}>Resolver</Button>
+                  <Button size="sm" variant="ghost" className="rounded-lg" onClick={async () => { await editarPendencia(p.id, { resolvida: true, resposta: resp[p.id] || "Marcada como resolvida" }); qc.invalidateQueries({ queryKey: ["ia", "versao"] }); }}>Marcar resolvida</Button>
                 </div>
               )}
             </div>
