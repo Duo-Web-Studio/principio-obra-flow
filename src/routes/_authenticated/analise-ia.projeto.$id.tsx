@@ -524,8 +524,8 @@ function Documentos({ documentos, analiseId, bloqueado, onRevisao }: { documento
           <div key={d.id} className="surface min-w-0 p-4">
             <div className="flex flex-wrap items-start gap-3">
               <div className="min-w-0 flex-1">
-                <p className="truncate font-medium">{d.nome_exibicao || d.nome}{d.formato === "dwg" && <span className={cn("ml-2 text-xs", d.pdf_equivalente_id ? "text-muted-foreground" : "text-destructive")}>{d.pdf_equivalente_id ? "(lido pelo PDF)" : "(sem PDF equivalente — não lido)"}</span>}</p>
-                <p className="truncate text-xs text-muted-foreground">{d.nome_exibicao ? `${d.nome} · ` : ""}{d.formato === "dwg" ? "DWG" : disciplinaNome(d.disciplina)} · {d.paginas || "—"} pág.</p>
+                <p className="truncate font-medium">{d.nome_exibicao || d.nome}</p>
+                <p className="truncate text-xs text-muted-foreground">{d.nome_exibicao ? `${d.nome} · ` : ""}{disciplinaNome(d.disciplina)} · {d.paginas || "—"} pág.</p>
                 {d.descricao && <p className="mt-1 text-xs text-muted-foreground">{d.descricao}</p>}
               </div>
               <div className="flex shrink-0 flex-wrap justify-end gap-1">
@@ -581,7 +581,7 @@ function Documentos({ documentos, analiseId, bloqueado, onRevisao }: { documento
           <DialogHeader><DialogTitle>Adicionar documentos</DialogTitle></DialogHeader>
           <p className="text-sm text-muted-foreground">Os resultados atuais são mantidos; apenas os novos arquivos serão lidos e unidos à análise.</p>
           <UploadDisciplinas disciplinas={config} arquivos={novos} setArquivos={setNovos} />
-          <DialogFooter><Button className="rounded-xl" disabled={!novos.some((a) => !a.file.name.toLowerCase().endsWith(".dwg")) || !!busy} onClick={enviarNovos}>{busy ? <><Loader2 className="mr-2 size-4 animate-spin" /><span className="max-w-60 truncate">{busy}</span></> : `Enviar ${novos.length} arquivo(s)`}</Button></DialogFooter>
+          <DialogFooter><Button className="rounded-xl" disabled={!novos.length || !!busy} onClick={enviarNovos}>{busy ? <><Loader2 className="mr-2 size-4 animate-spin" /><span className="max-w-60 truncate">{busy}</span></> : `Enviar ${novos.length} arquivo(s)`}</Button></DialogFooter>
         </DialogContent>
       </Dialog>
     </div>

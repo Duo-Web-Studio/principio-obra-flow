@@ -29,8 +29,6 @@ export const Route = createFileRoute("/_authenticated/analise-ia/nova")({
   component: Page,
 });
 
-const base = (n: string) => n.replace(/\.[^.]+$/, "").toLowerCase();
-const isDwg = (n: string) => n.toLowerCase().endsWith(".dwg");
 
 function Page() {
   const navigate = useNavigate();
@@ -41,9 +39,7 @@ function Page() {
   const [nome, setNome] = useState("");
   const [arquivos, setArquivos] = useState<ArquivoLocal[]>([]);
   const [enviando, setEnviando] = useState<string | null>(null);
-  const pdfs = new Set(arquivos.filter((a) => !isDwg(a.file.name)).map((a) => base(a.file.name)));
-  const dwgSemPdf = arquivos.filter((a) => isDwg(a.file.name) && !pdfs.has(base(a.file.name)));
-  const temPdf = arquivos.some((a) => !isDwg(a.file.name));
+  const temPdf = arquivos.length > 0;
 
   const analisar = async () => {
     if (!obraId) { toast.error("Selecione a obra."); return; }
@@ -100,12 +96,6 @@ function Page() {
                 })}
                 {arquivos.some((a) => a.disciplina === OUTROS) && <p>A classificar pela IA: {arquivos.filter((a) => a.disciplina === OUTROS).length}</p>}
               </div>
-              {dwgSemPdf.length > 0 && (
-                <div className="flex gap-2 rounded-xl border border-warning/40 bg-warning/10 p-3 text-xs">
-                  <AlertTriangle className="mt-0.5 size-4 shrink-0" />
-                  <p>Falta o PDF equivalente de: <b>{dwgSemPdf.map((d) => d.file.name).join(", ")}</b>. Envie um PDF com o mesmo nome.</p>
-                </div>
-              )}
               <Button className="rounded-xl" disabled={!temPdf || !obraId || !!enviando} onClick={analisar}>
                 {enviando ? <><Loader2 className="mr-2 size-4 shrink-0 animate-spin" /> <span className="truncate">{enviando}</span></> : <><Sparkles className="mr-2 size-4" /> Iniciar análise multiagente</>}
               </Button>

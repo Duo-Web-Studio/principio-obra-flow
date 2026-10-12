@@ -73,20 +73,19 @@ const baseNome = (n: string) => n.replace(/\.[^.]+$/, "").toLowerCase();
 
 export type ArquivoEnvio = { file: File; disciplina: string; nomeExibicao?: string; descricao?: string };
 
-/** Envia um arquivo e registra cada página (texto + imagem). DWG é vinculado ao PDF de mesmo nome. */
+/** Envia um PDF e registra cada página (texto + imagem). A leitura é somente por PDF. */
 async function enviarDocumento(analiseId: string, a: ArquivoEnvio, pdfIds: Map<string, string>, onProgresso?: (msg: string) => void) {
   const { file, disciplina } = a;
-  const formato = file.name.toLowerCase().endsWith(".dwg") ? "dwg" : "pdf";
+  if (!/\.pdf$/i.test(file.name)) throw new Error(`Apenas PDF: ${file.name}`);
+  const formato = "pdf";
   onProgresso?.(`Enviando ${file.name}…`);
   const caminho = `${analiseId}/${crypto.randomUUID()}-${file.name.replace(/[^\w.-]+/g, "_")}`;
   ok(await supabase.storage.from("projetos").upload(caminho, file));
   let paginas: Awaited<ReturnType<typeof extrairPaginasPdf>> = [];
-  if (formato === "pdf") {
-    try {
-      paginas = await extrairPaginasPdf(file, (n, t) => onProgresso?.(`Indexando ${file.name} — página ${n}/${t}`));
-    } catch {
-      paginas = [];
-    }
+  try {
+    paginas = await extrairPaginasPdf(file, (n, t) => onProgresso?.(`Indexando ${file.name} — página ${n}/${t}`));
+  } catch {
+    paginas = [];
   }
   const doc = ok(
     await supabase
@@ -95,12 +94,11 @@ async function enviarDocumento(analiseId: string, a: ArquivoEnvio, pdfIds: Map<s
         analise_id: analiseId, nome: file.name, caminho, formato, disciplina, tipo: "",
         nome_exibicao: a.nomeExibicao?.trim() || null, descricao: a.descricao?.trim() || null,
         texto: "", paginas: paginas.length,
-        pdf_equivalente_id: formato === "dwg" ? pdfIds.get(baseNome(file.name)) ?? null : null,
       })
       .select("id")
       .single(),
   );
-  if (formato === "pdf") pdfIds.set(baseNome(file.name), doc.id);
+  pdfIds.set(baseNome(file.name), doc.id);
   const linhas = [];
   for (const p of paginas) {
     let imagem_path: string | null = null;
@@ -115,7 +113,7 @@ async function enviarDocumento(analiseId: string, a: ArquivoEnvio, pdfIds: Map<s
   for (let i = 0; i < linhas.length; i += 50) ok(await supabase.from("analise_paginas").insert(linhas.slice(i, i + 50)));
 }
 
-const pdfsPrimeiro = (arquivos: ArquivoEnvio[]) => [...arquivos].sort((a, b) => Number(a.file.name.toLowerCase().endsWith(".dwg")) - Number(b.file.name.toLowerCase().endsWith(".dwg")));
+const pdfsPrimeiro = (arquivos: ArquivoEnvio[]) => arquivos.filter((a) => /\.pdf$/i.test(a.file.name));
 
 /** Cria a análise e envia os arquivos. Nenhum arquivo substitui outro. */
 export async function criarAnalise(obraId: string, nome: string, arquivos: ArquivoEnvio[], onProgresso?: (msg: string) => void) {
