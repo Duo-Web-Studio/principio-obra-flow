@@ -8,6 +8,13 @@
       "when": 1791608688756,
       "tag": "0000_sincronizacao_obra",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1791833288497,
+      "tag": "0001_documentos_flexiveis",
+      "breakpoints": true
     }
   ]
 }

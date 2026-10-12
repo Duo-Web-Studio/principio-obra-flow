@@ -122,12 +122,16 @@ export type Database = {
           caminho: string
           consolidado: Json | null
           created_at: string
+          descricao: string | null
           disciplina: string
           formato: string
           id: string
           nome: string
+          nome_exibicao: string | null
           paginas: number
           pdf_equivalente_id: string | null
+          perfil: Json | null
+          substituido_por: string | null
           texto: string
           tipo: string
           tipo_documento_id: string | null
@@ -138,12 +142,16 @@ export type Database = {
           caminho: string
           consolidado?: Json | null
           created_at?: string
+          descricao?: string | null
           disciplina?: string
           formato?: string
           id?: string
           nome: string
+          nome_exibicao?: string | null
           paginas?: number
           pdf_equivalente_id?: string | null
+          perfil?: Json | null
+          substituido_por?: string | null
           texto?: string
           tipo?: string
           tipo_documento_id?: string | null
@@ -154,12 +162,16 @@ export type Database = {
           caminho?: string
           consolidado?: Json | null
           created_at?: string
+          descricao?: string | null
           disciplina?: string
           formato?: string
           id?: string
           nome?: string
+          nome_exibicao?: string | null
           paginas?: number
           pdf_equivalente_id?: string | null
+          perfil?: Json | null
+          substituido_por?: string | null
           texto?: string
           tipo?: string
           tipo_documento_id?: string | null
@@ -176,6 +188,13 @@ export type Database = {
           {
             foreignKeyName: "analise_documentos_pdf_equivalente_id_fkey"
             columns: ["pdf_equivalente_id"]
+            isOneToOne: false
+            referencedRelation: "analise_documentos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "analise_documentos_substituido_por_fkey"
+            columns: ["substituido_por"]
             isOneToOne: false
             referencedRelation: "analise_documentos"
             referencedColumns: ["id"]
