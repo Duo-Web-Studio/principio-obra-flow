@@ -29,7 +29,8 @@ export async function executarPassoVersao(db: Db, versaoId: string) {
       await db.from("agente_tarefas").update({ status: "executando", ...(primeira ? { iniciado_em: new Date().toISOString(), saida: {} } : {}), erro: null }).eq("id", t.id);
       if (primeira) {
         if (t.agente === "integrador") await db.from("modelo_elementos").update({ pavimento_ref: null, ambiente_ref: null }).eq("versao_id", versao.id);
-        const { data: velhos } = await db.from("modelo_elementos").select("id").eq("versao_id", versao.id).eq("agente", t.agente);
+        // Edições manuais da equipe são preservadas: não são apagadas ao refazer o agente.
+        const { data: velhos } = await db.from("modelo_elementos").select("id").eq("versao_id", versao.id).eq("agente", t.agente).eq("editado_manual", false);
         const ids = (velhos ?? []).map((e) => e.id);
         for (let i = 0; i < ids.length; i += 200) {
           const b = ids.slice(i, i + 200);
@@ -38,11 +39,12 @@ export async function executarPassoVersao(db: Db, versaoId: string) {
           await db.from("analise_revisoes").delete().in("elemento_id", b);
           await db.from("modelo_fontes").delete().in("elemento_id", b);
         }
-        await db.from("modelo_elementos").delete().eq("versao_id", versao.id).eq("agente", t.agente);
+        await db.from("modelo_elementos").delete().eq("versao_id", versao.id).eq("agente", t.agente).eq("editado_manual", false);
         await db.from("analise_pendencias").delete().eq("versao_id", versao.id).eq("agente", t.agente);
       }
       try {
         const saida = (await executarAgente(t.agente as AgenteId, ctx)) as Record<string, unknown>;
+        await reconciliarEditados(db, versao.id, t.agente);
         const ignorado = saida && typeof saida === "object" && saida["ignorado"] === true;
         const continuar = saida && typeof saida === "object" && saida["continuar"] === true;
         const novo = continuar ? "pendente" : ignorado ? "ignorado" : "concluido";
@@ -68,4 +70,24 @@ export async function executarPassoVersao(db: Db, versaoId: string) {
     await db.from("analises").update({ status: "erro" }).eq("id", versao.analise_id);
   }
   return { fim, parado: !fim && prontas.length === 0, executadas: prontas.map((t) => t.agente) };
+}
+
+/** Quando a IA gera de novo um item que a equipe editou (mesma ref), mantém a edição, descarta o novo e avisa se o valor divergir. */
+async function reconciliarEditados(db: Db, versaoId: string, agente: string) {
+  const { data: els } = await db.from("modelo_elementos").select("id, ref, nome, quantidade, unidade, editado_manual").eq("versao_id", versaoId).eq("agente", agente);
+  const editados = new Map((els ?? []).filter((e) => e.editado_manual && e.ref).map((e) => [e.ref, e]));
+  const duplicados = (els ?? []).filter((e) => !e.editado_manual && e.ref && editados.has(e.ref));
+  for (const novo of duplicados) {
+    const ed = editados.get(novo.ref)!;
+    if (novo.quantidade != null && Number(novo.quantidade) !== Number(ed.quantidade ?? NaN)) {
+      await db.from("analise_pendencias").insert({
+        versao_id: versaoId, agente, tipo: "inconsistencia", severidade: "media",
+        titulo: `Nova leitura diverge da edição manual: ${ed.nome}`,
+        descricao: `A edição manual (${ed.quantidade ?? "—"} ${ed.unidade}) foi mantida. A nova leitura da IA encontrou ${novo.quantidade} ${novo.unidade}. Confira e ajuste se necessário.`,
+      });
+    }
+    await db.from("modelo_relacoes").delete().or(`origem_id.eq.${novo.id},destino_id.eq.${novo.id}`);
+    await db.from("modelo_fontes").delete().eq("elemento_id", novo.id);
+    await db.from("modelo_elementos").delete().eq("id", novo.id);
+  }
 }
