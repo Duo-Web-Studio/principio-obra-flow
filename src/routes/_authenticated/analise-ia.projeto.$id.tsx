@@ -46,14 +46,19 @@ function Page() {
   const qc = useQueryClient();
   const { data, isLoading } = useQuery({ ...analiseQuery(id), refetchInterval: (q) => (q.state.data?.analise.status === "processando" ? 4000 : false) });
   const [versaoSel, setVersaoSel] = useState<string | null>(null);
-  const versao = data?.versoes.find((v) => v.id === versaoSel) ?? data?.versoes[0];
+  const ultima = data?.versoes[0];
+  const ultimaProcessando = ultima?.status === "processando";
+  // Enquanto uma nova versão processa, a tela continua mostrando o último resultado pronto (nunca "volta do zero").
+  const ultimaPronta = data?.versoes.find((v) => v.status !== "processando" && v.status !== "erro");
+  const versao = data?.versoes.find((v) => v.id === versaoSel) ?? (ultimaProcessando && ultimaPronta ? ultimaPronta : ultima);
   const processando = versao?.status === "processando";
   const { data: vd } = useQuery({ ...versaoQuery(versao?.id ?? ""), enabled: !!versao, refetchInterval: processando ? 3000 : false });
+  const { data: vdNova } = useQuery({ ...versaoQuery(ultima?.id ?? ""), enabled: !!ultima && ultimaProcessando && versao?.id !== ultima.id, refetchInterval: 4000 });
   const anterior = data?.versoes.find((v) => v.numero === (versao?.numero ?? 0) - 1);
   const { data: vdAnt } = useQuery({ ...versaoQuery(anterior?.id ?? ""), enabled: !!anterior });
-  const { data: paginas = [] } = useQuery({ ...paginasQuery(id), refetchInterval: processando ? 3000 : false });
+  const { data: paginas = [] } = useQuery({ ...paginasQuery(id), refetchInterval: ultimaProcessando ? 3000 : false });
 
-  useOrquestrador(versao?.id, processando, () => qc.invalidateQueries({ queryKey: ["ia"] }));
+  useOrquestrador(ultima?.id, ultimaProcessando, () => qc.invalidateQueries({ queryKey: ["ia"] }));
 
   if (isLoading || !data) return <div className="p-10 text-center text-muted-foreground"><Loader2 className="mx-auto size-6 animate-spin" /></div>;
   const { analise, documentos, versoes } = data;
