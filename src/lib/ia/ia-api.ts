@@ -1,6 +1,6 @@
 import { queryOptions } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import type { Tables } from "@/integrations/supabase/types";
+import type { Json, Tables } from "@/integrations/supabase/types";
 import { extrairPaginasPdf } from "./pdf-text";
 
 export type Analise = Tables<"analises"> & { obras: { nome: string } | null };
@@ -134,12 +134,10 @@ export async function adicionarDocumentos(analiseId: string, arquivos: ArquivoEn
 
 /** Renomeia a identificação exibida, muda descrição ou disciplina. O arquivo original e suas páginas lidas são mantidos. */
 export async function atualizarDocumento(d: Documento, patch: { nome_exibicao?: string | null; descricao?: string | null; disciplina?: string }) {
-  const update: Record<string, unknown> = { ...patch };
-  if (patch.disciplina && patch.disciplina !== d.disciplina) {
-    const perfil = (d.perfil ?? {}) as Record<string, unknown>;
-    update.perfil = { ...perfil, pendente_revisao: false, divergente: false, revisado_usuario: true };
-  }
-  ok(await supabase.from("analise_documentos").update(update).eq("id", d.id));
+  const perfil = patch.disciplina && patch.disciplina !== d.disciplina
+    ? { ...((d.perfil ?? {}) as Record<string, Json>), pendente_revisao: false, divergente: false, revisado_usuario: true }
+    : undefined;
+  ok(await supabase.from("analise_documentos").update({ ...patch, ...(perfil ? { perfil } : {}) }).eq("id", d.id));
 }
 
 export async function urlDocumento(caminho: string) {
