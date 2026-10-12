@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { AlertTriangle, ArrowLeft, Check, CheckCircle2, CircleDashed, ExternalLink, Loader2, Pencil, RefreshCw, Send, X, XCircle } from "lucide-react";
+import { AlertTriangle, ArrowLeft, Check, CheckCircle2, CircleDashed, ExternalLink, Loader2, Pencil, Plus, RefreshCw, Send, X, XCircle } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { SectionTitle } from "@/components/shared/Reveal";
@@ -15,13 +15,14 @@ import { ConfidenceBadge } from "@/components/analise/ConfidenceBadge";
 import { CompararVersoes, NovaRevisaoButton, ObraIntegrada, Quantitativos } from "@/components/analise/IntegracaoObra";
 import { AGENTES, agenteById, coordenadorDe, disciplinaNome, ORIGEM_INFO, STATUS_PAGINA, type AgenteId } from "@/lib/ia/agentes";
 import {
-  analiseQuery, paginasQuery, aprovarConfiaveis, responderPendencia, revisarElemento, tentarNovamente, urlDocumento, versaoQuery,
+  adicionarDocumentos, analiseQuery, atualizarDocumento, configDocumentalQuery, paginasQuery, aprovarConfiaveis, responderPendencia, revisarElemento, tentarNovamente, urlDocumento, versaoQuery,
   type Documento, type Elemento, type Pagina, type Pendencia, type Tarefa,
 } from "@/lib/ia/ia-api";
 import { executarPasso, iniciarVersao } from "@/lib/ia/orquestrador.functions";
 import { assinaturaPlano, desvincularObra, sincronizarObra, ultimaSincronizacao } from "@/lib/ia/sincronizar-obra";
 import { fmtDate } from "@/lib/obras-api";
 import { cn } from "@/lib/utils";
+import { OUTROS, UploadDisciplinas, type ArquivoLocal } from "@/components/analise/UploadDisciplinas";
 
 export const Route = createFileRoute("/_authenticated/analise-ia/projeto/$id")({
   head: () => ({
@@ -467,26 +468,122 @@ function Pendencias({ pendencias }: { pendencias: Pendencia[] }) {
   );
 }
 
+type PerfilDoc = { disciplina_predominante?: string; finalidade?: string; assuntos?: string[]; disciplinas_secundarias?: string[]; confianca?: number; pendente_revisao?: boolean; divergente?: boolean; revisado_usuario?: boolean };
+
 function Documentos({ documentos, analiseId, bloqueado, onRevisao }: { documentos: Documento[]; analiseId: string; bloqueado: boolean; onRevisao: () => void }) {
+  const qc = useQueryClient();
+  const iniciar = useServerFn(iniciarVersao);
+  const { data: config = [] } = useQuery(configDocumentalQuery);
+  const [editar, setEditar] = useState<Documento | null>(null);
+  const [form, setForm] = useState({ nome: "", descricao: "", disciplina: "" });
+  const [adicionando, setAdicionando] = useState(false);
+  const [novos, setNovos] = useState<ArquivoLocal[]>([]);
+  const [busy, setBusy] = useState<string | null>(null);
   const abrir = async (d: Documento) => {
     try { window.open(await urlDocumento(d.caminho), "_blank", "noopener"); } catch (e) { toast.error(e instanceof Error ? e.message : "Erro ao abrir"); }
   };
+  const salvar = async () => {
+    if (!editar) return;
+    setBusy("Salvando…");
+    try {
+      const mudouDisc = form.disciplina !== editar.disciplina;
+      await atualizarDocumento(editar, { nome_exibicao: form.nome.trim() || null, descricao: form.descricao.trim() || null, disciplina: form.disciplina });
+      if (mudouDisc) {
+        const coords = [coordenadorDe(editar.disciplina), coordenadorDe(form.disciplina)].filter(Boolean) as AgenteId[];
+        if (coords.length) {
+          await iniciar({ data: { analiseId, reprocessar: coords, preservarLeitura: true, motivo: `Disciplina corrigida: ${editar.nome_exibicao || editar.nome}` } });
+          onRevisao();
+        }
+      }
+      await qc.invalidateQueries({ queryKey: ["ia"] });
+      toast.success(mudouDisc ? "Documento movido. As disciplinas afetadas serão atualizadas." : "Documento atualizado.");
+      setEditar(null);
+    } catch (e) { toast.error(e instanceof Error ? e.message : "Não foi possível salvar."); }
+    setBusy(null);
+  };
+  const enviarNovos = async () => {
+    setBusy("Enviando…");
+    try {
+      await adicionarDocumentos(analiseId, novos, setBusy);
+      await iniciar({ data: { analiseId, reprocessar: ["triagem"], preservarLeitura: true, motivo: `${novos.length} documento(s) adicionado(s)` } });
+      onRevisao();
+      await qc.invalidateQueries({ queryKey: ["ia"] });
+      toast.success("Documentos adicionados. Só os novos arquivos serão lidos.");
+      setNovos([]); setAdicionando(false);
+    } catch (e) { toast.error(e instanceof Error ? e.message : "Não foi possível enviar."); }
+    setBusy(null);
+  };
   return (
-    <div className="surface overflow-x-auto p-5">
-      <table className="w-full min-w-[640px] text-sm">
-        <thead><tr className="text-left text-xs uppercase tracking-wider text-muted-foreground"><th className="py-2">Arquivo</th><th>Disciplina</th><th>Tipo</th><th>Páginas</th><th /></tr></thead>
-        <tbody className="divide-y divide-line">
-          {documentos.map((d) => (
-            <tr key={d.id}>
-              <td className="py-2 font-medium">{d.nome}{d.formato === "dwg" && <span className={cn("ml-2 text-xs", d.pdf_equivalente_id ? "text-muted-foreground" : "text-destructive")}>{d.pdf_equivalente_id ? "(lido pelo PDF)" : "(sem PDF equivalente)"}</span>}</td>
-              <td>{d.formato === "dwg" ? "—" : disciplinaNome(d.disciplina)}</td>
-              <td className="capitalize">{d.tipo || "—"}</td>
-              <td className="tabular-nums">{d.paginas || "—"}</td>
-              <td className="whitespace-nowrap text-right"><NovaRevisaoButton analiseId={analiseId} documento={d} disabled={bloqueado} onDone={onRevisao} /><Button size="sm" variant="ghost" onClick={() => abrir(d)}><ExternalLink className="mr-1 size-3.5" /> Abrir</Button></td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+    <div className="grid gap-3">
+      <div className="flex justify-end">
+        <Button className="rounded-xl" disabled={bloqueado} onClick={() => setAdicionando(true)}><Plus className="mr-2 size-4" /> Adicionar documentos</Button>
+      </div>
+      {documentos.map((d) => {
+        const perfil = (d.perfil ?? null) as PerfilDoc | null;
+        return (
+          <div key={d.id} className="surface min-w-0 p-4">
+            <div className="flex flex-wrap items-start gap-3">
+              <div className="min-w-0 flex-1">
+                <p className="truncate font-medium">{d.nome_exibicao || d.nome}{d.formato === "dwg" && <span className={cn("ml-2 text-xs", d.pdf_equivalente_id ? "text-muted-foreground" : "text-destructive")}>{d.pdf_equivalente_id ? "(lido pelo PDF)" : "(sem PDF equivalente — não lido)"}</span>}</p>
+                <p className="truncate text-xs text-muted-foreground">{d.nome_exibicao ? `${d.nome} · ` : ""}{d.formato === "dwg" ? "DWG" : disciplinaNome(d.disciplina)} · {d.paginas || "—"} pág.</p>
+                {d.descricao && <p className="mt-1 text-xs text-muted-foreground">{d.descricao}</p>}
+              </div>
+              <div className="flex shrink-0 flex-wrap justify-end gap-1">
+                <Button size="sm" variant="ghost" disabled={bloqueado} onClick={() => { setEditar(d); setForm({ nome: d.nome_exibicao ?? "", descricao: d.descricao ?? "", disciplina: d.disciplina }); }}><Pencil className="mr-1 size-3.5" /> Editar</Button>
+                <NovaRevisaoButton analiseId={analiseId} documento={d} disabled={bloqueado} onDone={onRevisao} />
+                <Button size="sm" variant="ghost" onClick={() => abrir(d)}><ExternalLink className="mr-1 size-3.5" /> Abrir</Button>
+              </div>
+            </div>
+            {d.formato === "pdf" && (
+              <div className="mt-3 rounded-xl bg-concrete/50 p-3 text-xs">
+                <div className="mb-1 flex flex-wrap items-center gap-2">
+                  <p className="font-semibold uppercase tracking-wider text-muted-foreground">Conteúdo identificado pela IA</p>
+                  {perfil?.pendente_revisao && <span className="rounded-md bg-warning/15 px-1.5 py-0.5 font-medium">Pendente de revisão</span>}
+                  {perfil?.revisado_usuario && <span className="rounded-md bg-success/10 px-1.5 py-0.5 font-medium text-success">Revisado</span>}
+                  {perfil?.confianca != null && <span className="text-muted-foreground">certeza {perfil.confianca}%</span>}
+                </div>
+                {!perfil ? <p className="text-muted-foreground">Ainda não interpretado.</p> : (
+                  <>
+                    {perfil.finalidade && <p className="mb-1">{perfil.finalidade}</p>}
+                    {perfil.divergente && perfil.disciplina_predominante && <p className="mb-1 text-warning-foreground">O conteúdo indica {disciplinaNome(perfil.disciplina_predominante)}, diferente da disciplina escolhida.</p>}
+                    {!!perfil.assuntos?.length && <div className="flex flex-wrap gap-1">{perfil.assuntos.map((x) => <span key={x} className="rounded-md border border-line bg-background px-1.5 py-0.5">{x}</span>)}</div>}
+                    {!!perfil.disciplinas_secundarias?.length && <p className="mt-1 text-muted-foreground">Também contém: {perfil.disciplinas_secundarias.map(disciplinaNome).join(", ")}</p>}
+                  </>
+                )}
+              </div>
+            )}
+          </div>
+        );
+      })}
+
+      <Dialog open={!!editar} onOpenChange={(o) => !o && setEditar(null)}>
+        <DialogContent className="rounded-2xl">
+          <DialogHeader><DialogTitle>Editar documento</DialogTitle></DialogHeader>
+          <div className="grid gap-3">
+            <p className="text-xs text-muted-foreground">Arquivo original: {editar?.nome}</p>
+            <Input value={form.nome} placeholder={editar?.nome} onChange={(e) => setForm({ ...form, nome: e.target.value })} aria-label="Nome exibido" className="rounded-xl" />
+            <Input value={form.descricao} placeholder="Descrição (opcional)" onChange={(e) => setForm({ ...form, descricao: e.target.value })} aria-label="Descrição" className="rounded-xl" />
+            <Select value={form.disciplina} onValueChange={(v) => setForm({ ...form, disciplina: v })}>
+              <SelectTrigger className="rounded-xl" aria-label="Disciplina"><SelectValue /></SelectTrigger>
+              <SelectContent className="rounded-xl">
+                {config.map((c) => <SelectItem key={c.id} value={c.id} className="rounded-lg">{c.nome}</SelectItem>)}
+                <SelectItem value={OUTROS} className="rounded-lg">Não classificado</SelectItem>
+              </SelectContent>
+            </Select>
+            {editar && form.disciplina !== editar.disciplina && <p className="text-xs text-muted-foreground">O arquivo e a leitura das páginas são mantidos; só as disciplinas envolvidas serão atualizadas.</p>}
+          </div>
+          <DialogFooter><Button className="rounded-xl" disabled={!!busy} onClick={salvar}>{busy ?? "Salvar"}</Button></DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={adicionando} onOpenChange={(o) => !busy && setAdicionando(o)}>
+        <DialogContent className="max-h-[85vh] max-w-2xl overflow-y-auto rounded-2xl">
+          <DialogHeader><DialogTitle>Adicionar documentos</DialogTitle></DialogHeader>
+          <p className="text-sm text-muted-foreground">Os resultados atuais são mantidos; apenas os novos arquivos serão lidos e unidos à análise.</p>
+          <UploadDisciplinas disciplinas={config} arquivos={novos} setArquivos={setNovos} />
+          <DialogFooter><Button className="rounded-xl" disabled={!novos.some((a) => !a.file.name.toLowerCase().endsWith(".dwg")) || !!busy} onClick={enviarNovos}>{busy ? <><Loader2 className="mr-2 size-4 animate-spin" /><span className="max-w-60 truncate">{busy}</span></> : `Enviar ${novos.length} arquivo(s)`}</Button></DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
