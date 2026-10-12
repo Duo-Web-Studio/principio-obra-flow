@@ -67,12 +67,14 @@ export async function executarPassoVersao(db: Db, versaoId: string) {
         const ignorado = saida && typeof saida === "object" && saida["ignorado"] === true;
         const continuar = saida && typeof saida === "object" && saida["continuar"] === true;
         const novo = continuar ? "pendente" : ignorado ? "ignorado" : "concluido";
-        await db.from("agente_tarefas").update({ status: novo, saida: JSON.parse(JSON.stringify(saida ?? {})), tokens: (t.tokens ?? 0) + ctx.uso.tokens, ...(continuar ? {} : { finalizado_em: new Date().toISOString() }) }).eq("id", t.id);
+        clearInterval(pulso);
+        await db.from("agente_tarefas").update({ status: novo, lease_ate: null, saida: JSON.parse(JSON.stringify(saida ?? {})), tokens: (t.tokens ?? 0) + ctx.uso.tokens, ...(continuar ? {} : { finalizado_em: new Date().toISOString() }) }).eq("id", t.id);
         status.set(t.agente, novo);
       } catch (e) {
+        clearInterval(pulso);
         console.error(`[agente ${t.agente}]`, e);
         const msg = e instanceof Error ? e.message : "Falha desconhecida";
-        await db.from("agente_tarefas").update({ status: "erro", erro: msg.slice(0, 500), finalizado_em: new Date().toISOString() }).eq("id", t.id);
+        await db.from("agente_tarefas").update({ status: "erro", lease_ate: null, erro: msg.slice(0, 500), finalizado_em: new Date().toISOString() }).eq("id", t.id);
         status.set(t.agente, "erro");
       }
     }),
