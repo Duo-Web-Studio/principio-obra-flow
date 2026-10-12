@@ -3,6 +3,7 @@ import { agenteById, COORDENADORES, disciplinaNome, type AgenteId } from "./agen
 import { gerarObjeto, type Uso } from "./ai.server";
 import { decidirDisciplina, NAO_CLASSIFICADO, unirAssuntos, type PerfilDocumento } from "./classificacao";
 import type { Db } from "./db.server";
+import { quantidadeComPerdaPrevista } from "./perdas";
 
 export interface Ctx {
   db: Db;
@@ -945,8 +946,3 @@ export async function executarAgente(agente: AgenteId, ctx: Ctx): Promise<unknow
   }
 }
 
-/** Itens contados (un, pç, cj...) não recebem perda fracionada: arredonda para cima a quantidade inteira. */
-export function quantidadeComPerdaPrevista(q: number, unidade: string, perda: number) {
-  if (/^(un|und|unid|unidade|p[çc]|pe[çc]a|cj|conj|jg|vb)\.?s?$/i.test(unidade.trim())) return Math.ceil(q);
-  return Math.round(q * (1 + perda) * 100) / 100;
-}
