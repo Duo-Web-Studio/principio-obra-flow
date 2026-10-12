@@ -66,28 +66,28 @@ export function EditarElemento({ el, versaoId, onClose, onSaved }: { el: Element
               </Select>
             </div>
           )}
-          <div className="grid gap-1.5"><Label>Nome</Label><Input value={f.nome} onChange={set("nome")} className="rounded-xl" /></div>
+          <div className="grid gap-1.5"><Label>Nome</Label><Input aria-label="Nome" value={f.nome} onChange={set("nome")} className="rounded-xl" /></div>
           <div className="grid grid-cols-2 gap-3">
-            <div className="grid gap-1.5"><Label>Quantidade</Label><Input value={f.quantidade} onChange={set("quantidade")} inputMode="decimal" className="rounded-xl" /></div>
-            <div className="grid gap-1.5"><Label>Unidade</Label><Input value={f.unidade} onChange={set("unidade")} placeholder="m², m³, un" className="rounded-xl" /></div>
+            <div className="grid gap-1.5"><Label>Quantidade</Label><Input aria-label="Quantidade" value={f.quantidade} onChange={set("quantidade")} inputMode="decimal" className="rounded-xl" /></div>
+            <div className="grid gap-1.5"><Label>Unidade</Label><Input aria-label="Unidade" value={f.unidade} onChange={set("unidade")} placeholder="m², m³, un" className="rounded-xl" /></div>
           </div>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <div className="grid gap-1.5"><Label>Etapa</Label><Input value={f.etapa} onChange={set("etapa")} className="rounded-xl" /></div>
-            <div className="grid gap-1.5"><Label>Pavimento</Label><Input value={f.pavimento} onChange={set("pavimento")} className="rounded-xl" /></div>
-            <div className="grid gap-1.5"><Label>Ambiente</Label><Input value={f.ambiente} onChange={set("ambiente")} className="rounded-xl" /></div>
-            <div className="grid gap-1.5"><Label>Disciplina</Label><Input value={f.disciplina} onChange={set("disciplina")} className="rounded-xl" /></div>
+            <div className="grid gap-1.5"><Label>Etapa</Label><Input aria-label="Etapa" value={f.etapa} onChange={set("etapa")} className="rounded-xl" /></div>
+            <div className="grid gap-1.5"><Label>Pavimento</Label><Input aria-label="Pavimento" value={f.pavimento} onChange={set("pavimento")} className="rounded-xl" /></div>
+            <div className="grid gap-1.5"><Label>Ambiente</Label><Input aria-label="Ambiente" value={f.ambiente} onChange={set("ambiente")} className="rounded-xl" /></div>
+            <div className="grid gap-1.5"><Label>Disciplina</Label><Input aria-label="Disciplina" value={f.disciplina} onChange={set("disciplina")} className="rounded-xl" /></div>
           </div>
 
           <div className="rounded-xl border border-line p-3">
             <p className="mb-2 text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">Memória de cálculo</p>
             <div className="grid gap-3">
-              <div className="grid gap-1.5"><Label>Fórmula</Label><Input value={f.formula} onChange={set("formula")} placeholder="Ex.: 12 × 2,8 − 1,6" className="rounded-xl font-mono" /></div>
+              <div className="grid gap-1.5"><Label>Fórmula</Label><Input aria-label="Fórmula" value={f.formula} onChange={set("formula")} placeholder="Ex.: 12 × 2,8 − 1,6" className="rounded-xl font-mono" /></div>
               <div className="grid grid-cols-2 gap-3">
-                <div className="grid gap-1.5"><Label>Medidas</Label><Input value={f.medidas} onChange={set("medidas")} className="rounded-xl" /></div>
-                <div className="grid gap-1.5"><Label>Descontos</Label><Input value={f.descontos} onChange={set("descontos")} className="rounded-xl" /></div>
+                <div className="grid gap-1.5"><Label>Medidas</Label><Input aria-label="Medidas" value={f.medidas} onChange={set("medidas")} className="rounded-xl" /></div>
+                <div className="grid gap-1.5"><Label>Descontos</Label><Input aria-label="Descontos" value={f.descontos} onChange={set("descontos")} className="rounded-xl" /></div>
               </div>
               <div className="flex flex-wrap items-end gap-3">
-                <div className="grid w-28 gap-1.5"><Label>Perda (%)</Label><Input value={f.perda} onChange={set("perda")} inputMode="decimal" className="rounded-xl" /></div>
+                <div className="grid w-28 gap-1.5"><Label>Perda (%)</Label><Input aria-label="Perda (%)" value={f.perda} onChange={set("perda")} inputMode="decimal" className="rounded-xl" /></div>
                 {calculado != null ? (
                   <Button type="button" variant="outline" className="rounded-xl" onClick={() => setF({ ...f, quantidade: String(calculado).replace(".", ",") })}>
                     Usar resultado: {calculado.toLocaleString("pt-BR")} {f.unidade}
@@ -97,7 +97,7 @@ export function EditarElemento({ el, versaoId, onClose, onSaved }: { el: Element
             </div>
           </div>
 
-          <div className="grid gap-1.5"><Label>Observação</Label><Input value={f.observacao} onChange={set("observacao")} placeholder="Motivo da alteração ou nota técnica" className="rounded-xl" /></div>
+          <div className="grid gap-1.5"><Label>Observação</Label><Input aria-label="Observação" value={f.observacao} onChange={set("observacao")} placeholder="Motivo da alteração ou nota técnica" className="rounded-xl" /></div>
           {el?.modelo_fontes[0]?.trecho && <p className="rounded-xl bg-concrete/50 p-3 text-xs text-muted-foreground">Origem no projeto: “{el.modelo_fontes[0].trecho}”</p>}
 
           {el && historico.length > 0 && (
