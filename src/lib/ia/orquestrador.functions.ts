@@ -88,3 +88,21 @@ export const executarPasso = createServerFn({ method: "POST" })
     const { executarPassoVersao } = await import("./passo.server");
     return executarPassoVersao(dbDoChamador(), data.versaoId);
   });
+
+/** Pausa ou retoma a versão atual. Pausada, nenhuma etapa nova é executada (sem consumo de créditos). */
+export const pausarAnalise = createServerFn({ method: "POST" })
+  .inputValidator((d) => z.object({ analiseId: z.string().uuid(), pausar: z.boolean() }).parse(d))
+  .handler(async ({ data }) => {
+    const { dbDoChamador } = await import("./db.server");
+    const db = dbDoChamador();
+    const { data: an } = await db.from("analises").select("id, versao_atual").eq("id", data.analiseId).single();
+    if (!an) throw new Error("Análise não encontrada");
+    const { data: v } = await db.from("analise_versoes").select("id").eq("analise_id", an.id).eq("numero", an.versao_atual).single();
+    if (!v) throw new Error("Versão não encontrada");
+    const de = data.pausar ? "processando" : "pausada";
+    const para = data.pausar ? "pausada" : "processando";
+    await db.from("analise_versoes").update({ status: para }).eq("id", v.id).eq("status", de);
+    await db.from("analises").update({ status: para }).eq("id", an.id).eq("status", de);
+    if (data.pausar) await db.from("agente_tarefas").update({ status: "pendente", lease_ate: null }).eq("versao_id", v.id).eq("status", "executando");
+    return { ok: true };
+  });
