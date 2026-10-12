@@ -35,15 +35,21 @@ export const iniciarVersao = createServerFn({ method: "POST" })
         const { data: t } = await db.from("agente_tarefas").select("status, saida").eq("versao_id", anterior!).eq("agente", a.id).maybeSingle();
         if (t && (t.status === "concluido" || t.status === "ignorado")) {
           await db.from("agente_tarefas").insert({ versao_id: versao.id, agente: a.id, depende_de: a.dependsOn, status: t.status, saida: t.saida, iniciado_em: new Date().toISOString(), finalizado_em: new Date().toISOString() });
-          await copiarDoAgente(db, anterior!, versao.id, a.id);
+          await copiarDoAgente(db, anterior!, versao.id, a.id, false, mapa);
           continue;
         }
       }
       await db.from("agente_tarefas").insert({ versao_id: versao.id, agente: a.id, depende_de: a.dependsOn });
-      if (anterior) await copiarDoAgente(db, anterior, versao.id, a.id, true);
+      if (anterior) await copiarDoAgente(db, anterior, versao.id, a.id, true, mapa);
     }
     // Itens adicionados à mão pela equipe seguem para a nova versão.
-    if (anterior) await copiarDoAgente(db, anterior, versao.id, "manual");
+    if (anterior) await copiarDoAgente(db, anterior, versao.id, "manual", false, mapa);
+    // Relações entre itens reaproveitados também seguem (ex.: rede hidráulica de uma disciplina não refeita).
+    if (anterior && mapa.size) {
+      const { data: rels } = await db.from("modelo_relacoes").select("origem_id, destino_id, tipo").eq("versao_id", anterior);
+      const novas = (rels ?? []).filter((r) => mapa.has(r.origem_id) && mapa.has(r.destino_id)).map((r) => ({ versao_id: versao.id, origem_id: mapa.get(r.origem_id)!, destino_id: mapa.get(r.destino_id)!, tipo: r.tipo }));
+      for (let i = 0; i < novas.length; i += 500) await db.from("modelo_relacoes").insert(novas.slice(i, i + 500));
+    }
     if (data.documentoId) {
       // Nova revisão de um documento: só as páginas novas (já pendentes) são lidas; o resto é reaproveitado.
       await db.from("analise_documentos").update({ consolidado: null }).eq("id", data.documentoId);
@@ -57,13 +63,14 @@ export const iniciarVersao = createServerFn({ method: "POST" })
     return { versaoId: versao.id, numero };
   });
 
-async function copiarDoAgente(db: import("./db.server").Db, de: string, para: string, agente: string, soEditados = false) {
+async function copiarDoAgente(db: import("./db.server").Db, de: string, para: string, agente: string, soEditados: boolean, mapa: Map<string, string>) {
   let q = db.from("modelo_elementos").select("*, modelo_fontes(*)").eq("versao_id", de).eq("agente", agente);
   if (soEditados) q = q.eq("editado_manual", true);
   const { data: els } = await q;
   for (const e of els ?? []) {
-    const { id: _id, created_at: _c, modelo_fontes, ...resto } = e;
+    const { id: velho, created_at: _c, modelo_fontes, ...resto } = e;
     const { data: novo } = await db.from("modelo_elementos").insert({ ...resto, versao_id: para }).select("id").single();
+    if (novo) mapa.set(velho, novo.id);
     if (novo && modelo_fontes.length) {
       await db.from("modelo_fontes").insert(modelo_fontes.map(({ id: _f, elemento_id: _e, ...f }) => ({ ...f, elemento_id: novo.id })));
     }
