@@ -38,7 +38,7 @@ async function docs(ctx: Ctx): Promise<Doc[]> {
 }
 
 async function elementos(ctx: Ctx) {
-  const { data, error } = await ctx.db.from("modelo_elementos").select("*").eq("versao_id", ctx.versaoId).neq("status_revisao", "rejeitado");
+  const { data, error } = await ctx.db.from("modelo_elementos").select("*").eq("versao_id", ctx.versaoId).neq("status_revisao", "rejeitado").eq("removido_revisao", false);
   if (error) throw error;
   return data;
 }

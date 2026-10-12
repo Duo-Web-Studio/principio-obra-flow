@@ -48,8 +48,8 @@ function AreaDisciplina({ titulo, ajuda, disciplina, disciplinas, arquivos, setA
   const [aberta, setAberta] = useState(!!abertaInicial);
   const meus = arquivos.filter((a) => a.disciplina === disciplina);
   const adicionar = (files: FileList) => {
-    const validos = [...files].filter((f) => /\.(pdf|dwg)$/i.test(f.name));
-    if (validos.length < files.length) toast.error("Apenas arquivos PDF e DWG são aceitos.");
+    const validos = [...files].filter((f) => /\.pdf$/i.test(f.name));
+    if (validos.length < files.length) toast.error("Apenas PDF.");
     setArquivos((p) => [...p, ...validos.map((file) => ({ id: crypto.randomUUID(), file, disciplina, nomeExibicao: "", descricao: "" }))]);
     setAberta(true);
   };
@@ -71,7 +71,7 @@ function AreaDisciplina({ titulo, ajuda, disciplina, disciplinas, arquivos, setA
         </Button>
       </div>
       {ajuda && <p className="mt-1 text-xs text-muted-foreground">{ajuda}</p>}
-      <input ref={input} type="file" multiple accept=".pdf,.dwg" className="hidden" onChange={(e) => { if (e.target.files) adicionar(e.target.files); e.target.value = ""; }} />
+      <input ref={input} type="file" multiple accept=".pdf,application/pdf" className="hidden" onChange={(e) => { if (e.target.files) adicionar(e.target.files); e.target.value = ""; }} />
       {aberta && (meus.length ? (
         <ul className="mt-3 space-y-1">
           {meus.map((a) => (
