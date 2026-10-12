@@ -12,10 +12,11 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ConfidenceBadge } from "@/components/analise/ConfidenceBadge";
+import { EditarElemento } from "@/components/analise/EditarElemento";
 import { CompararVersoes, NovaRevisaoButton, ObraIntegrada, Quantitativos } from "@/components/analise/IntegracaoObra";
 import { AGENTES, agenteById, coordenadorDe, disciplinaNome, ORIGEM_INFO, STATUS_PAGINA, type AgenteId } from "@/lib/ia/agentes";
 import {
-  adicionarDocumentos, analiseQuery, atualizarDocumento, configDocumentalQuery, paginasQuery, aprovarConfiaveis, responderPendencia, revisarElemento, tentarNovamente, urlDocumento, versaoQuery,
+  adicionarDocumentos, analiseQuery, atualizarDocumento, configDocumentalQuery, paginasQuery, aprovarConfiaveis, editarPendencia, removerElemento, responderPendencia, restaurarElemento, revisarElemento, tentarNovamente, urlDocumento, versaoQuery,
   type Documento, type Elemento, type Pagina, type Pendencia, type Tarefa,
 } from "@/lib/ia/ia-api";
 import { executarPasso, iniciarVersao } from "@/lib/ia/orquestrador.functions";
