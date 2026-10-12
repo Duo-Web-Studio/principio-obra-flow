@@ -30,6 +30,7 @@ import { Route as AuthenticatedAnaliseIaProjetoIdRouteImport } from './routes/_a
 import { Route as AuthenticatedComprasNotasCompraCompraIdRouteImport } from './routes/_authenticated/compras-notas.compra.$compraId'
 import { Route as AuthenticatedComprasNotasFornecedorFornecedorIdRouteImport } from './routes/_authenticated/compras-notas.fornecedor.$fornecedorId'
 import { Route as AuthenticatedComprasNotasObraObraIdRouteImport } from './routes/_authenticated/compras-notas.obra.$obraId'
+import { Route as ApiPublicIaProcessarRouteImport } from './routes/api/public/ia/processar'
 import { Route as AuthenticatedComprasNotasObraObraIdSetorSetorIdRouteImport } from './routes/_authenticated/compras-notas.obra.$obraId_.setor.$setorId'
 import { Route as AuthenticatedObrasIdEtapasEtapaIdServicoIdRouteImport } from './routes/_authenticated/obras.$id_.etapas.$etapaId.$servicoId'
 
@@ -147,6 +148,11 @@ const AuthenticatedComprasNotasObraObraIdRoute =
     path: '/compras-notas/obra/$obraId',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const ApiPublicIaProcessarRoute = ApiPublicIaProcessarRouteImport.update({
+  id: '/api/public/ia/processar',
+  path: '/api/public/ia/processar',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthenticatedComprasNotasObraObraIdSetorSetorIdRoute =
   AuthenticatedComprasNotasObraObraIdSetorSetorIdRouteImport.update({
     id: '/compras-notas/obra/$obraId_/setor/$setorId',
@@ -181,6 +187,7 @@ export interface FileRoutesByFullPath {
   '/compras-notas/compra/$compraId': typeof AuthenticatedComprasNotasCompraCompraIdRoute
   '/compras-notas/fornecedor/$fornecedorId': typeof AuthenticatedComprasNotasFornecedorFornecedorIdRoute
   '/compras-notas/obra/$obraId': typeof AuthenticatedComprasNotasObraObraIdRoute
+  '/api/public/ia/processar': typeof ApiPublicIaProcessarRoute
   '/compras-notas/obra/$obraId/setor/$setorId': typeof AuthenticatedComprasNotasObraObraIdSetorSetorIdRoute
   '/obras/$id/etapas/$etapaId/$servicoId': typeof AuthenticatedObrasIdEtapasEtapaIdServicoIdRoute
 }
@@ -205,6 +212,7 @@ export interface FileRoutesByTo {
   '/compras-notas/compra/$compraId': typeof AuthenticatedComprasNotasCompraCompraIdRoute
   '/compras-notas/fornecedor/$fornecedorId': typeof AuthenticatedComprasNotasFornecedorFornecedorIdRoute
   '/compras-notas/obra/$obraId': typeof AuthenticatedComprasNotasObraObraIdRoute
+  '/api/public/ia/processar': typeof ApiPublicIaProcessarRoute
   '/compras-notas/obra/$obraId/setor/$setorId': typeof AuthenticatedComprasNotasObraObraIdSetorSetorIdRoute
   '/obras/$id/etapas/$etapaId/$servicoId': typeof AuthenticatedObrasIdEtapasEtapaIdServicoIdRoute
 }
@@ -231,6 +239,7 @@ export interface FileRoutesById {
   '/_authenticated/compras-notas/compra/$compraId': typeof AuthenticatedComprasNotasCompraCompraIdRoute
   '/_authenticated/compras-notas/fornecedor/$fornecedorId': typeof AuthenticatedComprasNotasFornecedorFornecedorIdRoute
   '/_authenticated/compras-notas/obra/$obraId': typeof AuthenticatedComprasNotasObraObraIdRoute
+  '/api/public/ia/processar': typeof ApiPublicIaProcessarRoute
   '/_authenticated/compras-notas/obra/$obraId_/setor/$setorId': typeof AuthenticatedComprasNotasObraObraIdSetorSetorIdRoute
   '/_authenticated/obras/$id_/etapas/$etapaId/$servicoId': typeof AuthenticatedObrasIdEtapasEtapaIdServicoIdRoute
 }
@@ -257,6 +266,7 @@ export interface FileRouteTypes {
     | '/compras-notas/compra/$compraId'
     | '/compras-notas/fornecedor/$fornecedorId'
     | '/compras-notas/obra/$obraId'
+    | '/api/public/ia/processar'
     | '/compras-notas/obra/$obraId/setor/$setorId'
     | '/obras/$id/etapas/$etapaId/$servicoId'
   fileRoutesByTo: FileRoutesByTo
@@ -281,6 +291,7 @@ export interface FileRouteTypes {
     | '/compras-notas/compra/$compraId'
     | '/compras-notas/fornecedor/$fornecedorId'
     | '/compras-notas/obra/$obraId'
+    | '/api/public/ia/processar'
     | '/compras-notas/obra/$obraId/setor/$setorId'
     | '/obras/$id/etapas/$etapaId/$servicoId'
   id:
@@ -306,6 +317,7 @@ export interface FileRouteTypes {
     | '/_authenticated/compras-notas/compra/$compraId'
     | '/_authenticated/compras-notas/fornecedor/$fornecedorId'
     | '/_authenticated/compras-notas/obra/$obraId'
+    | '/api/public/ia/processar'
     | '/_authenticated/compras-notas/obra/$obraId_/setor/$setorId'
     | '/_authenticated/obras/$id_/etapas/$etapaId/$servicoId'
   fileRoutesById: FileRoutesById
@@ -314,6 +326,7 @@ export interface RootRouteChildren {
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AuthRoute: typeof AuthRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
+  ApiPublicIaProcessarRoute: typeof ApiPublicIaProcessarRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -465,6 +478,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedComprasNotasObraObraIdRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/api/public/ia/processar': {
+      id: '/api/public/ia/processar'
+      path: '/api/public/ia/processar'
+      fullPath: '/api/public/ia/processar'
+      preLoaderRoute: typeof ApiPublicIaProcessarRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_authenticated/compras-notas/obra/$obraId_/setor/$setorId': {
       id: '/_authenticated/compras-notas/obra/$obraId_/setor/$setorId'
       path: '/compras-notas/obra/$obraId/setor/$setorId'
@@ -540,6 +560,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AuthRoute: AuthRoute,
   ResetPasswordRoute: ResetPasswordRoute,
+  ApiPublicIaProcessarRoute: ApiPublicIaProcessarRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

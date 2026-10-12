@@ -269,3 +269,13 @@ export const ultimaSincObraQuery = (obraId: string) =>
         await supabase.from("obra_sincronizacoes").select("*, analises(nome)").eq("obra_id", obraId).order("created_at", { ascending: false }).limit(1).maybeSingle(),
       ),
   });
+
+export const movimentosObraQuery = (obraId: string) =>
+  queryOptions({
+    queryKey: ["obras", "estoque", obraId],
+    queryFn: async () => check<Tables<"estoque_movimentos">[]>(await supabase.from("estoque_movimentos").select("*").eq("obra_id", obraId).order("data", { ascending: false })),
+  });
+
+export async function registrarMovimento(input: { obra_id: string; material: string; unidade: string; tipo: "entrada" | "saida"; quantidade: number; data: string; observacao: string }) {
+  check(await supabase.from("estoque_movimentos").insert(input));
+}
