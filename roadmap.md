@@ -8,3 +8,5 @@
 - [ ] 7. Configurações: editar disciplinas da Análise IA
 - [ ] 8. Testes B, D, E — aguardando projetos reais do usuário
 - [ ] 9. DWG direto / visualização gráfica — limitação conhecida
+- [ ] 10. Somente PDF no envio de projetos
+- [ ] 11. Edição completa de itens/memória/pendências da análise + proteção no reprocessamento
