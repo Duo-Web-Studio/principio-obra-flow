@@ -10,7 +10,7 @@
 ## O que falta, por prioridade
 
 1. **Análise IA continuar sozinha**: processar em segundo plano, sem depender da página aberta, e retomar análises paradas. Depois, apagar a análise de teste.
-2. **Religar o login**: reativar a entrada com e-mail e senha, remover o acesso aberto e conferir os avisos de segurança pendentes.
+2. **Login**: continua desligado por enquanto, por decisão sua; fica para depois.
 3. **Materiais reais**: tela de Materiais lendo os materiais previstos vindos da análise e do cronograma, com estoque (entradas e saídas).
 4. **Compras e Notas Fiscais reais**: salvar compras, fornecedores e notas, com envio dos arquivos das notas, ligados à obra, à etapa e ao material.
 5. **Painel inicial e Acompanhamento reais**: números, alertas e evolução calculados das obras.
