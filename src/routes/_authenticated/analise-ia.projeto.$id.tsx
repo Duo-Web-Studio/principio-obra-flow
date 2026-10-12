@@ -19,7 +19,7 @@ import {
   adicionarDocumentos, analiseQuery, atualizarDocumento, configDocumentalQuery, paginasQuery, aprovarConfiaveis, editarPendencia, removerElemento, responderPendencia, restaurarElemento, revisarElemento, tentarNovamente, urlDocumento, versaoQuery,
   type Documento, type Elemento, type Pagina, type Pendencia, type Tarefa,
 } from "@/lib/ia/ia-api";
-import { executarPasso, iniciarVersao } from "@/lib/ia/orquestrador.functions";
+import { executarPasso, iniciarVersao, pausarAnalise } from "@/lib/ia/orquestrador.functions";
 import { assinaturaPlano, desvincularObra, sincronizarObra, ultimaSincronizacao } from "@/lib/ia/sincronizar-obra";
 import { fmtDate } from "@/lib/obras-api";
 import { cn } from "@/lib/utils";
@@ -39,7 +39,7 @@ export const Route = createFileRoute("/_authenticated/analise-ia/projeto/$id")({
   component: Page,
 });
 
-const STATUS_ANALISE: Record<string, string> = { rascunho: "Rascunho", processando: "Processando", revisao: "Em revisão", erro: "Com erro", enviada: "Enviada à obra" };
+const STATUS_ANALISE: Record<string, string> = { rascunho: "Rascunho", processando: "Processando", revisao: "Em revisão", erro: "Com erro", pausada: "Pausada", enviada: "Enviada à obra" };
 
 function Page() {
   const { id } = Route.useParams();
@@ -48,9 +48,18 @@ function Page() {
   const [versaoSel, setVersaoSel] = useState<string | null>(null);
   const ultima = data?.versoes[0];
   const ultimaProcessando = ultima?.status === "processando";
+  const ultimaPausada = ultima?.status === "pausada";
+  const pausar = useServerFn(pausarAnalise);
+  const [pausando, setPausando] = useState(false);
+  const alternarPausa = async () => {
+    setPausando(true);
+    try { await pausar({ data: { analiseId: id, pausar: !ultimaPausada } }); toast.success(ultimaPausada ? "Análise retomada." : "Análise pausada. Nenhuma etapa nova será executada."); await qc.invalidateQueries({ queryKey: ["ia"] }); }
+    catch (e) { toast.error(e instanceof Error ? e.message : "Não foi possível."); }
+    setPausando(false);
+  };
   // Enquanto uma nova versão processa, a tela continua mostrando o último resultado pronto (nunca "volta do zero").
-  const ultimaPronta = data?.versoes.find((v) => v.status !== "processando" && v.status !== "erro");
-  const versao = data?.versoes.find((v) => v.id === versaoSel) ?? (ultimaProcessando && ultimaPronta ? ultimaPronta : ultima);
+  const ultimaPronta = data?.versoes.find((v) => v.status !== "processando" && v.status !== "pausada" && v.status !== "erro");
+  const versao = data?.versoes.find((v) => v.id === versaoSel) ?? ((ultimaProcessando || ultimaPausada) && ultimaPronta ? ultimaPronta : ultima);
   const processando = versao?.status === "processando";
   const { data: vd } = useQuery({ ...versaoQuery(versao?.id ?? ""), enabled: !!versao, refetchInterval: processando ? 3000 : false });
   const { data: vdNova } = useQuery({ ...versaoQuery(ultima?.id ?? ""), enabled: !!ultima && ultimaProcessando && versao?.id !== ultima.id, refetchInterval: 4000 });
@@ -80,11 +89,21 @@ function Page() {
                 </SelectContent>
               </Select>
             )}
+            {(ultimaProcessando || ultimaPausada) && (
+              <Button variant={ultimaPausada ? "default" : "outline"} className="rounded-xl" disabled={pausando} onClick={alternarPausa}>
+                {pausando ? <Loader2 className="mr-2 size-4 animate-spin" /> : null}{ultimaPausada ? "Retomar análise" : "Pausar análise"}
+              </Button>
+            )}
             <Button asChild variant="ghost" className="rounded-xl"><Link to="/analise-ia"><ArrowLeft className="mr-2 size-4" /> Voltar</Link></Button>
           </div>
         }
       />
 
+      {ultima && ultimaPausada && (
+        <div className="mb-4 rounded-xl border border-border bg-muted/50 px-4 py-3 text-sm">
+          Versão {ultima.numero} pausada. Nenhuma etapa nova é executada e nenhum crédito é consumido. O que já foi feito está salvo; use "Retomar análise" para continuar de onde parou.
+        </div>
+      )}
       {ultima && ultimaProcessando && versao && versao.id !== ultima.id && (
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/30 bg-primary/5 px-4 py-3 text-sm">
           <div className="flex items-center gap-2">

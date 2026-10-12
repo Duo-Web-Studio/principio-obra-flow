@@ -11,8 +11,10 @@ const PULSO_MS = 30 * 1000;
 /** Executa as tarefas prontas (dependências concluídas) de uma versão. */
 export async function executarPassoVersao(db: Db, versaoId: string) {
   const { executarAgente } = await import("./agentes.server");
-  const { data: versao, error } = await db.from("analise_versoes").select("id, analise_id, analises(obra_id)").eq("id", versaoId).single();
+  const { data: versao, error } = await db.from("analise_versoes").select("id, analise_id, status, analises(obra_id)").eq("id", versaoId).single();
   if (error) throw new Error("Versão não encontrada");
+  // Análise pausada pelo usuário: nada é executado (não consome créditos).
+  if (versao.status !== "processando") return { fim: false, parado: true, executadas: [] as string[] };
   const { data: tarefas } = await db.from("agente_tarefas").select("*").eq("versao_id", versaoId);
   const lista = tarefas ?? [];
   const ok = (s: string) => s === "concluido" || s === "ignorado";
