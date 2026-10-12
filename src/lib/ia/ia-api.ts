@@ -1,6 +1,6 @@
 import { queryOptions } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import type { Tables } from "@/integrations/supabase/types";
+import type { Json, Tables } from "@/integrations/supabase/types";
 import { extrairPaginasPdf } from "./pdf-text";
 
 export type Analise = Tables<"analises"> & { obras: { nome: string } | null };
@@ -28,7 +28,7 @@ export const analiseQuery = (id: string) =>
       const analise = ok(await supabase.from("analises").select("*, obras(nome)").eq("id", id).single()) as Analise;
       const versoes = ok(await supabase.from("analise_versoes").select("*").eq("analise_id", id).order("numero", { ascending: false }));
       const documentos = ok(
-        await supabase.from("analise_documentos").select("id, analise_id, nome, caminho, formato, disciplina, tipo, paginas, pdf_equivalente_id, created_at, tipo_documento_id, consolidado, tokens").eq("analise_id", id).order("nome"),
+        await supabase.from("analise_documentos").select("id, analise_id, nome, caminho, formato, disciplina, tipo, paginas, pdf_equivalente_id, created_at, tipo_documento_id, consolidado, tokens, nome_exibicao, descricao, perfil, substituido_por").eq("analise_id", id).is("substituido_por", null).order("nome"),
       );
       return { analise, versoes, documentos };
     },
@@ -71,52 +71,73 @@ export const paginasQuery = (analiseId: string) =>
 
 const baseNome = (n: string) => n.replace(/\.[^.]+$/, "").toLowerCase();
 
-export type ArquivoEnvio = { file: File; disciplina: string; tipoId: string | null; tipoNome: string };
+export type ArquivoEnvio = { file: File; disciplina: string; nomeExibicao?: string; descricao?: string };
 
-/** Cria a análise, envia os arquivos e registra cada página (texto + imagem). DWG é vinculado ao PDF de mesmo nome. Nenhum arquivo substitui outro. */
+/** Envia um arquivo e registra cada página (texto + imagem). DWG é vinculado ao PDF de mesmo nome. */
+async function enviarDocumento(analiseId: string, a: ArquivoEnvio, pdfIds: Map<string, string>, onProgresso?: (msg: string) => void) {
+  const { file, disciplina } = a;
+  const formato = file.name.toLowerCase().endsWith(".dwg") ? "dwg" : "pdf";
+  onProgresso?.(`Enviando ${file.name}…`);
+  const caminho = `${analiseId}/${crypto.randomUUID()}-${file.name.replace(/[^\w.-]+/g, "_")}`;
+  ok(await supabase.storage.from("projetos").upload(caminho, file));
+  let paginas: Awaited<ReturnType<typeof extrairPaginasPdf>> = [];
+  if (formato === "pdf") {
+    try {
+      paginas = await extrairPaginasPdf(file, (n, t) => onProgresso?.(`Indexando ${file.name} — página ${n}/${t}`));
+    } catch {
+      paginas = [];
+    }
+  }
+  const doc = ok(
+    await supabase
+      .from("analise_documentos")
+      .insert({
+        analise_id: analiseId, nome: file.name, caminho, formato, disciplina, tipo: "",
+        nome_exibicao: a.nomeExibicao?.trim() || null, descricao: a.descricao?.trim() || null,
+        texto: "", paginas: paginas.length,
+        pdf_equivalente_id: formato === "dwg" ? pdfIds.get(baseNome(file.name)) ?? null : null,
+      })
+      .select("id")
+      .single(),
+  );
+  if (formato === "pdf") pdfIds.set(baseNome(file.name), doc.id);
+  const linhas = [];
+  for (const p of paginas) {
+    let imagem_path: string | null = null;
+    if (p.imagem) {
+      onProgresso?.(`Enviando imagem de ${file.name} — página ${p.numero}/${paginas.length}`);
+      const path = `${analiseId}/paginas/${doc.id}-${p.numero}.jpg`;
+      const up = await supabase.storage.from("projetos").upload(path, p.imagem, { contentType: "image/jpeg", upsert: true });
+      if (!up.error) imagem_path = path;
+    }
+    linhas.push({ analise_id: analiseId, documento_id: doc.id, numero: p.numero, texto: p.texto, imagem_path });
+  }
+  for (let i = 0; i < linhas.length; i += 50) ok(await supabase.from("analise_paginas").insert(linhas.slice(i, i + 50)));
+}
+
+const pdfsPrimeiro = (arquivos: ArquivoEnvio[]) => [...arquivos].sort((a, b) => Number(a.file.name.toLowerCase().endsWith(".dwg")) - Number(b.file.name.toLowerCase().endsWith(".dwg")));
+
+/** Cria a análise e envia os arquivos. Nenhum arquivo substitui outro. */
 export async function criarAnalise(obraId: string, nome: string, arquivos: ArquivoEnvio[], onProgresso?: (msg: string) => void) {
   const analise = ok(await supabase.from("analises").insert({ obra_id: obraId, nome }).select("id").single());
   const pdfIds = new Map<string, string>();
-  const ordenados = [...arquivos].sort((a, b) => Number(a.file.name.toLowerCase().endsWith(".dwg")) - Number(b.file.name.toLowerCase().endsWith(".dwg")));
-  for (const { file, disciplina, tipoId, tipoNome } of ordenados) {
-    const formato = file.name.toLowerCase().endsWith(".dwg") ? "dwg" : "pdf";
-    onProgresso?.(`Enviando ${file.name}…`);
-    const caminho = `${analise.id}/${crypto.randomUUID()}-${file.name.replace(/[^\w.-]+/g, "_")}`;
-    ok(await supabase.storage.from("projetos").upload(caminho, file));
-    let paginas: Awaited<ReturnType<typeof extrairPaginasPdf>> = [];
-    if (formato === "pdf") {
-      try {
-        paginas = await extrairPaginasPdf(file, (n, t) => onProgresso?.(`Indexando ${file.name} — página ${n}/${t}`));
-      } catch {
-        paginas = [];
-      }
-    }
-    const doc = ok(
-      await supabase
-        .from("analise_documentos")
-        .insert({
-          analise_id: analise.id, nome: file.name, caminho, formato, disciplina, tipo: tipoNome, tipo_documento_id: tipoId,
-          texto: "", paginas: paginas.length,
-          pdf_equivalente_id: formato === "dwg" ? pdfIds.get(baseNome(file.name)) ?? null : null,
-        })
-        .select("id")
-        .single(),
-    );
-    if (formato === "pdf") pdfIds.set(baseNome(file.name), doc.id);
-    const linhas = [];
-    for (const p of paginas) {
-      let imagem_path: string | null = null;
-      if (p.imagem) {
-        onProgresso?.(`Enviando imagem de ${file.name} — página ${p.numero}/${paginas.length}`);
-        const path = `${analise.id}/paginas/${doc.id}-${p.numero}.jpg`;
-        const up = await supabase.storage.from("projetos").upload(path, p.imagem, { contentType: "image/jpeg", upsert: true });
-        if (!up.error) imagem_path = path;
-      }
-      linhas.push({ analise_id: analise.id, documento_id: doc.id, numero: p.numero, texto: p.texto, imagem_path });
-    }
-    for (let i = 0; i < linhas.length; i += 50) ok(await supabase.from("analise_paginas").insert(linhas.slice(i, i + 50)));
-  }
+  for (const a of pdfsPrimeiro(arquivos)) await enviarDocumento(analise.id, a, pdfIds, onProgresso);
   return analise.id;
+}
+
+/** Adiciona arquivos a uma análise existente; os documentos já lidos são preservados. */
+export async function adicionarDocumentos(analiseId: string, arquivos: ArquivoEnvio[], onProgresso?: (msg: string) => void) {
+  const existentes = ok(await supabase.from("analise_documentos").select("id, nome").eq("analise_id", analiseId).eq("formato", "pdf"));
+  const pdfIds = new Map(existentes.map((d) => [baseNome(d.nome), d.id]));
+  for (const a of pdfsPrimeiro(arquivos)) await enviarDocumento(analiseId, a, pdfIds, onProgresso);
+}
+
+/** Renomeia a identificação exibida, muda descrição ou disciplina. O arquivo original e suas páginas lidas são mantidos. */
+export async function atualizarDocumento(d: Documento, patch: { nome_exibicao?: string | null; descricao?: string | null; disciplina?: string }) {
+  const perfil = patch.disciplina && patch.disciplina !== d.disciplina
+    ? { ...((d.perfil ?? {}) as Record<string, Json>), pendente_revisao: false, divergente: false, revisado_usuario: true }
+    : undefined;
+  ok(await supabase.from("analise_documentos").update({ ...patch, ...(perfil ? { perfil } : {}) }).eq("id", d.id));
 }
 
 export async function urlDocumento(caminho: string) {

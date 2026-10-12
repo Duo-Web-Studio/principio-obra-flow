@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { agenteById, COORDENADORES, disciplinaNome, type AgenteId } from "./agentes";
 import { gerarObjeto, type Uso } from "./ai.server";
+import { decidirDisciplina, NAO_CLASSIFICADO, unirAssuntos, type PerfilDocumento } from "./classificacao";
 import type { Db } from "./db.server";
 
 export interface Ctx {
@@ -12,7 +13,7 @@ export interface Ctx {
   uso: Uso;
 }
 
-type Doc = { id: string; nome: string; formato: string; disciplina: string; tipo: string; paginas: number; pdf_equivalente_id: string | null; consolidado: unknown };
+type Doc = { id: string; nome: string; nome_exibicao: string | null; descricao: string | null; formato: string; disciplina: string; tipo: string; paginas: number; pdf_equivalente_id: string | null; consolidado: unknown; perfil: PerfilDocumento | null };
 
 const PAG_LOTE = 4;
 const DOC_LOTE = 2;
@@ -29,10 +30,11 @@ const REGRAS = `REGRAS OBRIGATÓRIAS:
 async function docs(ctx: Ctx): Promise<Doc[]> {
   const { data, error } = await ctx.db
     .from("analise_documentos")
-    .select("id, nome, formato, disciplina, tipo, paginas, pdf_equivalente_id, consolidado")
-    .eq("analise_id", ctx.analiseId);
+    .select("id, nome, nome_exibicao, descricao, formato, disciplina, tipo, paginas, pdf_equivalente_id, consolidado, perfil")
+    .eq("analise_id", ctx.analiseId)
+    .is("substituido_por", null);
   if (error) throw error;
-  return data;
+  return data as unknown as Doc[];
 }
 
 async function elementos(ctx: Ctx) {
@@ -51,31 +53,74 @@ async function urlImagem(ctx: Ctx, path: string | null) {
   return data?.signedUrl;
 }
 
-// ---------- Inventário e classificação ----------
+// ---------- Inventário e classificação pelo conteúdo ----------
 const triagemSchema = z.object({
-  documentos: z.array(z.object({ id: z.string(), disciplina: z.string(), tipo: z.string() })),
+  documentos: z.array(
+    z.object({
+      id: z.string(),
+      disciplina_predominante: z.string(),
+      finalidade: z.string(),
+      assuntos: z.array(z.string()),
+      disciplinas_secundarias: z.array(z.string()),
+      confianca: z.number(),
+    }),
+  ),
 });
+
+/** Até 5 páginas espalhadas pelo documento (início, meio, fim) — não só as primeiras. */
+function amostraPaginas(total: number) {
+  if (total <= 5) return Array.from({ length: total }, (_, i) => i + 1);
+  return [...new Set([1, 2, Math.round(total / 3), Math.round((2 * total) / 3), total])];
+}
 
 async function triagem(ctx: Ctx) {
   const lista = await docs(ctx);
-  const aClassificar = lista.filter((d) => d.formato === "pdf" && d.disciplina === "nao_classificado");
-  if (aClassificar.length) {
-    const { data: pags } = await ctx.db.from("analise_paginas").select("documento_id, texto").in("documento_id", aClassificar.map((d) => d.id)).lte("numero", 2);
-    const trecho = (id: string) => (pags ?? []).filter((p) => p.documento_id === id).map((p) => p.texto).join(" ").slice(0, 1500);
+  // Todos os PDFs ainda sem perfil são classificados pelo conteúdo (documentos já classificados são preservados).
+  const aClassificar = lista.filter((d) => d.formato === "pdf" && d.paginas > 0 && !d.perfil);
+  for (let i = 0; i < aClassificar.length; i += 6) {
+    const lote = aClassificar.slice(i, i + 6);
+    const blocos: string[] = [];
+    for (const d of lote) {
+      const { data: pags } = await ctx.db.from("analise_paginas").select("numero, texto").eq("documento_id", d.id).in("numero", amostraPaginas(d.paginas));
+      const trecho = (pags ?? []).sort((a, b) => a.numero - b.numero).map((p) => `[pág ${p.numero}] ${p.texto.slice(0, 1200)}`).join("\n");
+      blocos.push(`ID: ${d.id}\nArquivo: ${d.nome}${d.descricao ? `\nDescrição do usuário: ${d.descricao}` : ""}\nPáginas: ${d.paginas}\nTrechos:\n${trecho || "(sem texto selecionável)"}`);
+    }
     const r = await gerarObjeto(
       triagemSchema,
-      "Você é o agente de inventário documental de uma construtora. Classifique cada documento técnico. disciplina deve ser uma de: arquitetonico, estrutural, hidraulico, sanitario, eletrico, dados, incendio, complementar, memorial, especificacao, nao_classificado (dados inclui rede lógica, CFTV, câmeras e telecom). tipo: o tipo de prancha (ex.: Planta baixa, Corte, Fachada, Água fria, Esgoto, Iluminação, Tomadas, CFTV, Rack, Forma, Armadura, Memorial).",
-      aClassificar.map((d) => `ID: ${d.id}\nArquivo: ${d.nome}\nTrecho:\n${trecho(d.id)}`).join("\n\n---\n\n"),
+      `Você é o agente de inventário documental de uma construtora. Identifique o conteúdo REAL de cada documento técnico a partir dos trechos das páginas. O nome do arquivo é apenas uma pista — nunca a única evidência; nomes genéricos ou errados são comuns.
+disciplina_predominante e disciplinas_secundarias: use arquitetonico, estrutural, hidraulico, sanitario, eletrico, dados, incendio, complementar, memorial, especificacao ou nao_classificado (dados inclui rede lógica, CFTV e telecom).
+finalidade: frase curta do propósito do documento. assuntos: lista ABERTA de todos os conjuntos técnicos presentes (ex.: "Planta de fundações", "Detalhamento de pilares", "Vigas", "Lajes") — vários quando houver, sem se limitar a uma lista fixa.
+confianca 0–100: baixa quando o texto for insuficiente (ex.: PDF escaneado sem texto).`,
+      blocos.join("\n\n---\n\n"),
       { uso: ctx.uso },
     );
     for (const c of r?.documentos ?? []) {
-      if (aClassificar.some((d) => d.id === c.id)) {
-        await ctx.db.from("analise_documentos").update({ disciplina: c.disciplina, tipo: c.tipo }).eq("id", c.id);
+      const d = lote.find((x) => x.id === c.id);
+      if (!d) continue;
+      const dec = decidirDisciplina(d.disciplina, c.disciplina_predominante, c.confianca);
+      const perfil: PerfilDocumento = {
+        disciplina_predominante: c.disciplina_predominante,
+        finalidade: c.finalidade,
+        assuntos: unirAssuntos(c.assuntos),
+        disciplinas_secundarias: c.disciplinas_secundarias.filter((x) => x !== dec.disciplina && x !== NAO_CLASSIFICADO),
+        confianca: Math.round(c.confianca),
+        pendente_revisao: dec.pendente_revisao,
+        divergente: dec.divergente,
+      };
+      await ctx.db.from("analise_documentos").update({ disciplina: dec.disciplina, tipo: c.finalidade.slice(0, 120), perfil: JSON.parse(JSON.stringify(perfil)) }).eq("id", d.id);
+      if (dec.divergente) {
+        await pendencia(ctx, "triagem", {
+          tipo: "pergunta", severidade: "media",
+          titulo: `Disciplina a confirmar: ${d.nome_exibicao || d.nome}`,
+          descricao: `O arquivo foi enviado em ${disciplinaNome(d.disciplina)}, mas o conteúdo indica ${disciplinaNome(c.disciplina_predominante)} (${perfil.assuntos.slice(0, 5).join(", ")}). Confirme ou mova o documento na aba Documentos.`,
+        });
+      } else if (dec.disciplina === NAO_CLASSIFICADO) {
+        await pendencia(ctx, "triagem", { tipo: "pergunta", severidade: "media", titulo: `Disciplina não identificada: ${d.nome_exibicao || d.nome}`, descricao: "O conteúdo não permitiu identificar a disciplina com segurança. Escolha a disciplina na aba Documentos." });
       }
     }
   }
   for (const d of lista.filter((x) => x.formato === "dwg" && !x.pdf_equivalente_id)) {
-    await pendencia(ctx, "triagem", { tipo: "pergunta", severidade: "alta", titulo: `DWG sem PDF equivalente: ${d.nome}`, descricao: "Envie o PDF correspondente a este DWG para que ele seja lido." });
+    await pendencia(ctx, "triagem", { tipo: "pergunta", severidade: "alta", titulo: `DWG sem PDF equivalente: ${d.nome}`, descricao: "Este DWG não pode ser lido diretamente. Envie o PDF correspondente (mesmo nome) para que ele seja interpretado." });
   }
   for (const d of lista.filter((x) => x.formato === "pdf" && x.paginas === 0)) {
     await pendencia(ctx, "triagem", { tipo: "inconsistencia", severidade: "alta", titulo: `Não foi possível abrir: ${d.nome}`, descricao: "O PDF não pôde ser indexado. Verifique se o arquivo não está corrompido ou protegido por senha." });
@@ -100,12 +145,21 @@ const itemPagina = z.object({
   trecho: z.string(),
 });
 type ItemPagina = z.infer<typeof itemPagina>;
-const leituraSchema = z.object({ legivel: z.boolean(), descricao_pagina: z.string(), itens: z.array(itemPagina), referencias: z.array(z.string()) });
+const leituraSchema = z.object({
+  legivel: z.boolean(),
+  descricao_pagina: z.string(),
+  conjuntos: z.array(z.string()),
+  outras_disciplinas: z.array(z.string()),
+  itens: z.array(itemPagina),
+  referencias: z.array(z.string()),
+});
 const revisaoSchema = z.object({ completo: z.boolean(), omissoes: z.array(itemPagina), observacao: z.string() });
 
 type PaginaRow = { id: string; documento_id: string; numero: number; texto: string; imagem_path: string | null; status: string; tentativas: number; revisoes: number; extracao: unknown; iniciado_em: string | null; tokens?: number };
 
-const LEITOR = `Você é o LEITOR DE PÁGINA de uma construtora brasileira. Você recebe UMA página de um projeto técnico (imagem da prancha + texto extraído). Extraia TUDO que for tecnicamente relevante como itens estruturados — não resuma. Inclua: ambientes, áreas, cotas, níveis, paredes, esquadrias, pisos, revestimentos, elementos estruturais, pontos hidráulicos/sanitários, tubulações e diâmetros, prumadas, registros, louças, quadros, circuitos, tomadas, interruptores, luminárias, eletrodutos, cabos, pontos de rede, câmeras, racks, switches, NVR, equipamentos, tabelas, legendas, notas técnicas e especificações.
+const LEITOR = `Você é o LEITOR DE PÁGINA de uma construtora brasileira. Você recebe UMA página de um projeto técnico (imagem da prancha + texto extraído). Extraia TUDO que for tecnicamente relevante como itens estruturados — não resuma e não se limite a uma categoria esperada: identifique o que a página realmente contém, pelo conteúdo, nunca pelo nome do arquivo. Inclua: ambientes, áreas, cotas, níveis, paredes, esquadrias, pisos, revestimentos, elementos estruturais, pontos hidráulicos/sanitários, tubulações e diâmetros, prumadas, registros, louças, quadros, circuitos, tomadas, interruptores, luminárias, eletrodutos, cabos, pontos de rede, câmeras, racks, switches, NVR, equipamentos, tabelas, legendas, notas técnicas e especificações.
+conjuntos: lista aberta dos assuntos técnicos presentes NESTA página (ex.: "Planta de fundações", "Detalhamento de pilares", "Armadura de vigas", "Tabela de esquadrias", "Esquema vertical de água fria"); vários quando houver.
+outras_disciplinas: disciplinas presentes na página além da principal, usando: arquitetonico, estrutural, hidraulico, sanitario, eletrico, dados, incendio, complementar, memorial, especificacao. Vazio se não houver.
 categoria: elemento, material ou servico. atributos: texto "chave: valor; chave: valor" com diâmetros, seções, potência, circuito, destino etc. trecho: texto curto da prancha que comprova o item. referencias: códigos de detalhes/pranchas citados (ex.: "Detalhe D-04", "ver HID-03"). legivel=false somente se a página for ilegível.
 ${REGRAS}`;
 
@@ -119,7 +173,7 @@ async function lerPagina(ctx: Ctx, p: PaginaRow, doc: Doc | undefined) {
   const r = await gerarObjeto(
     leituraSchema,
     LEITOR,
-    `Documento: ${doc?.nome ?? ""} · Disciplina: ${doc?.disciplina ?? ""} · Tipo: ${doc?.tipo ?? ""} · Página ${p.numero}/${doc?.paginas ?? "?"}\n\nTEXTO EXTRAÍDO DA PÁGINA:\n${p.texto.slice(0, 30000) || "(sem texto selecionável — leia pela imagem)"}`,
+    `Documento: ${doc?.nome ?? ""} · Disciplina informada no envio (apenas ponto de partida): ${doc?.disciplina ?? ""} · Página ${p.numero}/${doc?.paginas ?? "?"}\n\nTEXTO EXTRAÍDO DA PÁGINA:\n${p.texto.slice(0, 30000) || "(sem texto selecionável — leia pela imagem)"}`,
     { imagemUrl: await urlImagem(ctx, p.imagem_path), uso },
   );
   ctx.uso.tokens += uso.tokens;
@@ -236,13 +290,24 @@ async function consolidarDocumento(ctx: Ctx, d: Doc) {
   const { data: pags } = await ctx.db.from("analise_paginas").select("numero, extracao, status").eq("documento_id", d.id).order("numero");
   const linhas: string[] = [];
   const refs: string[] = [];
+  const conjuntos: string[][] = [];
+  const outras: string[][] = [];
   for (const p of pags ?? []) {
     const ext = p.extracao as Partial<z.infer<typeof leituraSchema>>;
     for (const i of ext.itens ?? []) linhas.push(linhaItem(p.numero, i));
     for (const r of ext.referencias ?? []) refs.push(`p${p.numero}: ${r}`);
+    conjuntos.push(ext.conjuntos ?? []);
+    outras.push(ext.outras_disciplinas ?? []);
   }
+  // Perfil do documento: assuntos de TODAS as páginas (lista aberta) + disciplinas encontradas além da principal.
+  const base = d.perfil ?? { disciplina_predominante: d.disciplina, finalidade: "", assuntos: [], disciplinas_secundarias: [], confianca: 0, pendente_revisao: false, divergente: false };
+  const perfil: PerfilDocumento = {
+    ...base,
+    assuntos: unirAssuntos(base.assuntos, ...conjuntos),
+    disciplinas_secundarias: unirAssuntos(base.disciplinas_secundarias, ...outras).filter((x) => x !== d.disciplina && x !== NAO_CLASSIFICADO),
+  };
   if (!linhas.length) {
-    await ctx.db.from("analise_documentos").update({ consolidado: { itens: [], referencias: [] } }).eq("id", d.id);
+    await ctx.db.from("analise_documentos").update({ consolidado: { itens: [], referencias: [] }, perfil: JSON.parse(JSON.stringify(perfil)) }).eq("id", d.id);
     return;
   }
   // Blocos de páginas quando o documento é grande; cada bloco é consolidado e o resultado é unido.
@@ -257,15 +322,15 @@ async function consolidarDocumento(ctx: Ctx, d: Doc) {
   for (const b of blocos) {
     const r = await gerarObjeto(
       consolidacaoSchema,
-      `Você é o CONSOLIDADOR DE DOCUMENTO. Recebe os itens extraídos de cada página de UM PDF (planta, cortes, detalhes, tabelas, legendas, notas). Una o que representa o MESMO elemento em páginas diferentes (ex.: banheiro na planta + tabela de acabamentos + detalhe = um único item com atributos combinados e todas as páginas em paginas). Nunca crie duplicatas. Não perca itens. Para cada referência citada (detalhes, pranchas), informe se ela foi localizada neste documento.\n${REGRAS}`,
-      `Documento: ${d.nome} · Disciplina: ${d.disciplina} · Tipo: ${d.tipo}\nFormato: página | ref | categoria | tipo | nome | pavimento | ambiente | qtd | atributos | origem | trecho\n\n${b.join("\n")}\n\nREFERÊNCIAS CITADAS:\n${refs.join("\n") || "(nenhuma)"}`,
+      `Você é o CONSOLIDADOR DE DOCUMENTO. Recebe os itens extraídos de cada página de UM PDF. O PDF pode conter vários assuntos (ex.: fundações, pilares, vigas e lajes no mesmo arquivo) — preserve TODOS, não descarte nada por não pertencer a uma categoria esperada. Una o que representa o MESMO elemento em páginas diferentes (ex.: banheiro na planta + tabela de acabamentos + detalhe = um único item com atributos combinados e todas as páginas em paginas). Nunca crie duplicatas. Para cada referência citada (detalhes, pranchas), informe se ela foi localizada neste documento.\n${REGRAS}`,
+      `Documento: ${d.nome}\nConteúdo identificado: ${perfil.assuntos.join(", ") || "(a identificar)"}\nFormato: página | ref | categoria | tipo | nome | pavimento | ambiente | qtd | atributos | origem | trecho\n\n${b.join("\n")}\n\nREFERÊNCIAS CITADAS:\n${refs.join("\n") || "(nenhuma)"}`,
       { uso: ctx.uso, esforco: "medium" },
     );
     if (!r) throw new Error(`Consolidação de ${d.nome} sem resultado válido`);
     out.itens.push(...r.itens);
     out.referencias.push(...r.referencias);
   }
-  await ctx.db.from("analise_documentos").update({ consolidado: JSON.parse(JSON.stringify(out)) }).eq("id", d.id);
+  await ctx.db.from("analise_documentos").update({ consolidado: JSON.parse(JSON.stringify(out)), perfil: JSON.parse(JSON.stringify(perfil)) }).eq("id", d.id);
 }
 
 async function consolidacao(ctx: Ctx) {
@@ -323,12 +388,17 @@ const ORIGENS = ["extraido", "derivado", "inferido", "usuario"];
 
 async function coordenador(ctx: Ctx, agente: AgenteId) {
   const def = agenteById(agente)!;
-  const meus = (await docs(ctx)).filter((d) => d.formato === "pdf" && def.disciplinas?.includes(d.disciplina));
+  const minhas = def.disciplinas ?? [];
+  const pdfs = (await docs(ctx)).filter((d) => d.formato === "pdf");
+  // Documentos desta disciplina + documentos de outras disciplinas em que a IA encontrou conteúdo desta.
+  const meus = pdfs.filter((d) => minhas.includes(d.disciplina) || (d.perfil?.disciplinas_secundarias ?? []).some((x) => minhas.includes(x)));
   if (!meus.length) return { ignorado: true, motivo: "Nenhum documento desta disciplina." };
   let texto = "";
   for (const d of meus) {
     const c = (d.consolidado ?? { itens: [], referencias: [] }) as Consolidado;
-    texto += `\n### DOCUMENTO ${d.id} — ${d.nome} (${d.tipo || "sem tipo"}, ${d.paginas} págs.)\n`;
+    const cruzado = !minhas.includes(d.disciplina);
+    const assuntos = d.perfil?.assuntos?.length ? `; conteúdo identificado: ${d.perfil.assuntos.join(", ")}` : "";
+    texto += `\n### DOCUMENTO ${d.id} — ${d.nome_exibicao || d.nome} (${d.paginas} págs.${assuntos})${cruzado ? ` [documento da disciplina ${disciplinaNome(d.disciplina)} — use SOMENTE o que pertence a ${def.nome} e registre relação entre disciplinas]` : ""}\n`;
     texto += c.itens.map((i) => `${i.ref} | ${i.categoria} | ${i.tipo}${i.subtipo ? "/" + i.subtipo : ""} | ${i.nome} | ${i.pavimento} | ${i.ambiente} | ${i.quantidade ?? "-"} ${i.unidade} | ${i.atributos} | ${i.origem_info} | págs ${i.paginas.join(",")} | "${i.trecho.slice(0, 100)}"`).join("\n");
     const naoLoc = c.referencias.filter((r) => !r.localizado);
     if (naoLoc.length) texto += `\nReferências não localizadas neste PDF: ${naoLoc.map((r) => r.ref).join("; ")}`;

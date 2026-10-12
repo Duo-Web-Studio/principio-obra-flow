@@ -7,7 +7,7 @@ const TRAVADA_MS = 6 * 60 * 1000;
 
 /** Cria uma nova versão da análise e sua fila de tarefas. Ao reprocessar, reaproveita os agentes não afetados. */
 export const iniciarVersao = createServerFn({ method: "POST" })
-  .inputValidator((d) => z.object({ analiseId: z.string().uuid(), reprocessar: z.array(z.string()).optional(), motivo: z.string().optional(), documentoId: z.string().uuid().optional() }).parse(d))
+  .inputValidator((d) => z.object({ analiseId: z.string().uuid(), reprocessar: z.array(z.string()).optional(), motivo: z.string().optional(), documentoId: z.string().uuid().optional(), preservarLeitura: z.boolean().optional() }).parse(d))
   .handler(async ({ data }) => {
     const { dbDoChamador } = await import("./db.server");
     const db = dbDoChamador();
@@ -43,10 +43,10 @@ export const iniciarVersao = createServerFn({ method: "POST" })
     if (data.documentoId) {
       // Nova revisão de um documento: só as páginas novas (já pendentes) são lidas; o resto é reaproveitado.
       await db.from("analise_documentos").update({ consolidado: null }).eq("id", data.documentoId);
-    } else if (afetados?.has("leitura")) {
+    } else if (afetados?.has("leitura") && !data.preservarLeitura) {
       await db.from("analise_paginas").update({ status: "pendente", extracao: {}, tentativas: 0, revisoes: 0, erro: null, iniciado_em: null }).eq("analise_id", an.id);
     }
-    if (!data.documentoId && (afetados?.has("consolidacao") || afetados?.has("leitura"))) {
+    if (!data.documentoId && !data.preservarLeitura && (afetados?.has("consolidacao") || afetados?.has("leitura"))) {
       await db.from("analise_documentos").update({ consolidado: null }).eq("analise_id", an.id);
     }
     await db.from("analises").update({ versao_atual: numero, status: "processando" }).eq("id", an.id);
