@@ -3,6 +3,7 @@ import { agenteById, COORDENADORES, disciplinaNome, type AgenteId } from "./agen
 import { gerarObjeto, type Uso } from "./ai.server";
 import { decidirDisciplina, NAO_CLASSIFICADO, unirAssuntos, type PerfilDocumento } from "./classificacao";
 import type { Db } from "./db.server";
+import { quantidadeComPerdaPrevista } from "./perdas";
 
 export interface Ctx {
   db: Db;
@@ -919,7 +920,7 @@ async function compras(ctx: Ctx) {
 const PERDA = 0.05;
 async function previsaoMateriais(ctx: Ctx) {
   const q = ctx.saidas["quantitativos"] as { materiais: Linha[] } | undefined;
-  return { perda: PERDA, materiais: (q?.materiais ?? []).map((m) => ({ ...m, quantidade_prevista: Math.round(m.quantidade * (1 + PERDA) * 100) / 100 })) };
+  return { perda: PERDA, materiais: (q?.materiais ?? []).map((m) => ({ ...m, quantidade_prevista: quantidadeComPerdaPrevista(m.quantidade, m.unidade, PERDA) })) };
 }
 
 export async function executarAgente(agente: AgenteId, ctx: Ctx): Promise<unknown> {
@@ -944,3 +945,4 @@ export async function executarAgente(agente: AgenteId, ctx: Ctx): Promise<unknow
     default: return coordenador(ctx, agente);
   }
 }
+
