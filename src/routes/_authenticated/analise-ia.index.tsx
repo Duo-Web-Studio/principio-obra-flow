@@ -17,7 +17,7 @@ export const Route = createFileRoute("/_authenticated/analise-ia/")({
       { title: "Análise Inteligente de Projetos — Princípio Gestão de Obras" },
       {
         name: "description",
-        content: "Interpretação técnica de projetos em PDF e DWG com geração automática de quantitativos, serviços, etapas e memória de cálculo.",
+        content: "Interpretação técnica de projetos em PDF com geração automática de quantitativos, serviços, etapas e memória de cálculo.",
       },
       { property: "og:title", content: "Análise Inteligente de Projetos — Princípio" },
       { property: "og:description", content: "Transforme projetos técnicos em quantitativos e informações estruturadas da obra com Inteligência Artificial." },
@@ -56,7 +56,7 @@ function Page() {
 
       <p className="mb-3 mt-8 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Demonstração</p>
       <div className="grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-6">
-        <StatCard label="Documentos" numericValue={analiseDemo.documents.length} hint="arquivos PDF e DWG" icon={<FileStack className="size-4" />} />
+        <StatCard label="Documentos" numericValue={analiseDemo.documents.length} hint="arquivos PDF" icon={<FileStack className="size-4" />} />
         <StatCard label="Elementos identificados" numericValue={t.elementos} format={(v) => Math.round(v).toLocaleString("pt-BR")} icon={<Layers3 className="size-4" />} delay={0.05} />
         <StatCard label="Materiais" numericValue={t.materiais} icon={<Package className="size-4" />} delay={0.1} />
         <StatCard label="Serviços" numericValue={t.servicos} icon={<Wrench className="size-4" />} delay={0.15} />
