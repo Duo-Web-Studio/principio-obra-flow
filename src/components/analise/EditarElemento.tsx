@@ -20,14 +20,14 @@ export function EditarElemento({ el, versaoId, onClose, onSaved }: { el: Element
     nome: el?.nome ?? "", unidade: el?.unidade ?? "", etapa: el?.etapa ?? "", pavimento: el?.pavimento ?? "", ambiente: el?.ambiente ?? "",
     disciplina: el?.disciplina ?? "", observacao: el?.observacao ?? "",
     quantidade: el?.quantidade != null ? String(el.quantidade).replace(".", ",") : "",
-    formula: mem0?.formula ?? "", medidas: mem0?.medidas ?? "", descontos: mem0?.descontos ?? "", perda: mem0?.perda != null ? String(mem0.perda) : "0",
+    formula: mem0?.formula ?? "", medidas: mem0?.medidas ?? "", descontos: mem0?.descontos ?? "", perda: mem0?.perda != null ? String(Math.round(mem0.perda * 1000) / 10).replace(".", ",") : "0",
   });
   const [salvando, setSalvando] = useState(false);
   const { data: historico = [] } = useQuery({ ...historicoElementoQuery(el?.id ?? ""), enabled: !!el });
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: e.target.value });
 
   const calculado = quantidadeComPerda(avaliarFormula(f.formula), Number(f.perda.replace(",", ".")));
-  const mudouMemoria = f.formula !== (mem0?.formula ?? "") || f.medidas !== (mem0?.medidas ?? "") || f.descontos !== (mem0?.descontos ?? "") || f.perda !== String(mem0?.perda ?? 0);
+  const mudouMemoria = f.formula !== (mem0?.formula ?? "") || f.medidas !== (mem0?.medidas ?? "") || f.descontos !== (mem0?.descontos ?? "") || f.perda !== String(Math.round((mem0?.perda ?? 0) * 1000) / 10).replace(".", ",");
 
   const salvar = async () => {
     if (!f.nome.trim()) { toast.error("Informe o nome do item."); return; }
@@ -36,7 +36,7 @@ export function EditarElemento({ el, versaoId, onClose, onSaved }: { el: Element
     const dados: EdicaoElemento = {
       nome: f.nome.trim(), quantidade: q, unidade: f.unidade.trim(), etapa: f.etapa.trim(), pavimento: f.pavimento.trim(), ambiente: f.ambiente.trim(),
       disciplina: f.disciplina.trim(), observacao: f.observacao.trim(),
-      ...(mudouMemoria || !el ? { memoria_calculo: f.formula.trim() || f.medidas.trim() ? { formula: f.formula.trim(), medidas: f.medidas.trim(), descontos: f.descontos.trim(), perda: Number(f.perda.replace(",", ".")) || 0, origem_ref: mem0?.origem_ref ?? "" } : null } : {}),
+      ...(mudouMemoria || !el ? { memoria_calculo: f.formula.trim() || f.medidas.trim() ? { formula: f.formula.trim(), medidas: f.medidas.trim(), descontos: f.descontos.trim(), perda: (Number(f.perda.replace(",", ".")) || 0) / 100, origem_ref: mem0?.origem_ref ?? "" } : null } : {}),
     };
     setSalvando(true);
     try {

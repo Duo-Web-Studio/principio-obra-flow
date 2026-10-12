@@ -919,7 +919,7 @@ async function compras(ctx: Ctx) {
 const PERDA = 0.05;
 async function previsaoMateriais(ctx: Ctx) {
   const q = ctx.saidas["quantitativos"] as { materiais: Linha[] } | undefined;
-  return { perda: PERDA, materiais: (q?.materiais ?? []).map((m) => ({ ...m, quantidade_prevista: Math.round(m.quantidade * (1 + PERDA) * 100) / 100 })) };
+  return { perda: PERDA, materiais: (q?.materiais ?? []).map((m) => ({ ...m, quantidade_prevista: quantidadeComPerdaPrevista(m.quantidade, m.unidade, PERDA) })) };
 }
 
 export async function executarAgente(agente: AgenteId, ctx: Ctx): Promise<unknown> {
@@ -943,4 +943,10 @@ export async function executarAgente(agente: AgenteId, ctx: Ctx): Promise<unknow
     case "previsao_materiais": return previsaoMateriais(ctx);
     default: return coordenador(ctx, agente);
   }
+}
+
+/** Itens contados (un, pç, cj...) não recebem perda fracionada: arredonda para cima a quantidade inteira. */
+export function quantidadeComPerdaPrevista(q: number, unidade: string, perda: number) {
+  if (/^(un|und|unid|unidade|p[çc]|pe[çc]a|cj|conj|jg|vb)\.?s?$/i.test(unidade.trim())) return Math.ceil(q);
+  return Math.round(q * (1 + perda) * 100) / 100;
 }
