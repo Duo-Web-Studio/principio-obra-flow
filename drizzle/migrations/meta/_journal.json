@@ -36,6 +36,13 @@
       "when": 1791837664004,
       "tag": "0004_tarefa_lease",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1795754735416,
+      "tag": "0005_tarefa_tentativas",
+      "breakpoints": true
     }
   ]
 }

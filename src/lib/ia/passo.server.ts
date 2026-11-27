@@ -8,6 +8,7 @@ const TRAVADA_MS = 6 * 60 * 1000;
 /** Reserva renovada a cada pulso; se a página/servidor parar, a etapa é retomada em ~90 s. */
 const LEASE_MS = 90 * 1000;
 const PULSO_MS = 30 * 1000;
+export const MAX_QUEDAS = 2;
 
 /** Executa as tarefas prontas (dependências concluídas) de uma versão. */
 export async function executarPassoVersao(db: Db, versaoId: string) {
@@ -40,10 +41,24 @@ export async function executarPassoVersao(db: Db, versaoId: string) {
   // Reserva atômica: só quem consegue marcar a tarefa a executa (página aberta e agendamento nunca rodam a mesma etapa juntos).
   const prontas: typeof lista = [];
   for (const t of candidatas) {
+    // Etapa que caiu no meio (servidor cortou) volta no máximo MAX_QUEDAS vezes; depois vira erro e a análise pausa,
+    // em vez de repetir para sempre gastando créditos.
+    const caiu = t.status === "executando";
+    if (caiu && (t.tentativas ?? 0) >= MAX_QUEDAS) {
+      const { data: r } = await db.from("agente_tarefas")
+        .update({ status: "erro", lease_ate: null, erro: "A etapa foi interrompida repetidamente (resposta grande demais ou tempo esgotado). Use 'Tentar novamente' depois de revisar.", finalizado_em: new Date().toISOString() })
+        .eq("id", t.id).eq("status", "executando").select("id");
+      if (r?.length) {
+        await db.from("analise_versoes").update({ status: "pausada" }).eq("id", versao.id).eq("status", "processando");
+        await db.from("analises").update({ status: "pausada" }).eq("id", versao.analise_id).eq("status", "processando");
+        return { fim: false, parado: true, executadas: [] as string[] };
+      }
+      continue;
+    }
     const inc = !!agenteById(t.agente)?.incremental;
     const primeira = !inc || !t.iniciado_em || t.status === "erro";
     let q = db.from("agente_tarefas")
-      .update({ status: "executando", lease_ate: new Date(agora + LEASE_MS).toISOString(), ...(primeira ? { iniciado_em: new Date().toISOString(), saida: {} } : {}), erro: null })
+      .update({ status: "executando", lease_ate: new Date(agora + LEASE_MS).toISOString(), ...(primeira ? { iniciado_em: new Date().toISOString(), saida: {} } : {}), erro: null, ...(caiu ? { tentativas: (t.tentativas ?? 0) + 1 } : {}) })
       .eq("id", t.id).eq("status", t.status);
     if (t.status === "executando") q = t.lease_ate ? q.eq("lease_ate", t.lease_ate) : q.is("lease_ate", null);
     const { data: r } = await q.select("id");

@@ -421,9 +421,10 @@ Você recebe a consolidação de TODOS os PDFs desta disciplina. Os PDFs são fr
 ${REDES[agente] ?? ""}
 Cada item precisa de ref única (use o código do projeto quando houver; senão crie um identificador curto). relacoes ligam refs (tipo: alimenta, pertence_a, conecta, localizado_em, depende_de, detalha). fontes: documento_id (o ID após "DOCUMENTO"), página e trecho curto. etapa: etapa de obra (Fundação, Estrutura, Alvenaria, Instalações hidráulicas, Instalações elétricas, Infraestrutura de dados, Revestimentos, Cobertura, Acabamentos). confianca 0–100.
 Pendências: transforme ausências importantes em perguntas objetivas (ex.: "Circuito C12 identificado, porém sua proteção não foi localizada"; "Detalhe H07 referenciado e não enviado"). tipo: pergunta ou inconsistencia; severidade: baixa, media ou alta.
+RESPOSTA COMPACTA (obrigatório): agrupe elementos iguais numa linha só com quantidade (ex.: "Viga 14x40 — 12 un" em vez de 12 itens; sapatas, pilares, pontos, janelas iguais idem). Liste até ~150 itens; trechos de fonte com no máximo 80 caracteres; atributos curtos.
 ${REGRAS}`,
     texto,
-    { uso: ctx.uso, esforco: "medium" },
+    { uso: ctx.uso, esforco: "low", maxTokens: 16000 },
   );
   if (!r) throw new Error("O coordenador não retornou um resultado válido.");
 

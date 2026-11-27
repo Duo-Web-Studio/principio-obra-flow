@@ -26,6 +26,7 @@ export type Database = {
           lease_ate: string | null
           saida: Json
           status: string
+          tentativas: number
           tokens: number
           versao_id: string
         }
@@ -40,6 +41,7 @@ export type Database = {
           lease_ate?: string | null
           saida?: Json
           status?: string
+          tentativas?: number
           tokens?: number
           versao_id: string
         }
@@ -54,6 +56,7 @@ export type Database = {
           lease_ate?: string | null
           saida?: Json
           status?: string
+          tentativas?: number
           tokens?: number
           versao_id?: string
         }

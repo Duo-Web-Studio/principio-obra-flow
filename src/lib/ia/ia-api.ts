@@ -204,7 +204,7 @@ export async function editarPendencia(id: string, patch: { resposta?: string | n
 }
 
 export async function tentarNovamente(tarefaId: string) {
-  ok(await supabase.from("agente_tarefas").update({ status: "pendente", erro: null }).eq("id", tarefaId));
+  ok(await supabase.from("agente_tarefas").update({ status: "pendente", erro: null, tentativas: 0, lease_ate: null }).eq("id", tarefaId));
 }
 
 type CronoEtapa = { nome: string; inicio: string; fim: string; servicos: { nome: string; inicio: string; fim: string; quantidade: string }[] };
