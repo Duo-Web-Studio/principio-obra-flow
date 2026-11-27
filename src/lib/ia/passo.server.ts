@@ -1,5 +1,6 @@
 import { agenteById, type AgenteId } from "./agentes";
 import type { Db } from "./db.server";
+import { excedeuTeto } from "./teto";
 
 const PARALELO = 4;
 /** Tarefas antigas sem reserva (antes do pulso existir). */
@@ -17,6 +18,13 @@ export async function executarPassoVersao(db: Db, versaoId: string) {
   if (versao.status !== "processando") return { fim: false, parado: true, executadas: [] as string[] };
   const { data: tarefas } = await db.from("agente_tarefas").select("*").eq("versao_id", versaoId);
   const lista = tarefas ?? [];
+  // Teto de gasto: ao ultrapassar o limite de tokens da versão, pausa sozinha (retomar é decisão do usuário).
+  const { data: pags } = await db.from("analise_paginas").select("tokens").eq("analise_id", versao.analise_id);
+  const gasto = lista.reduce((s, t) => s + (t.tokens ?? 0), 0);
+  if (excedeuTeto(gasto, pags?.length ?? 0)) {
+    await db.from("analise_versoes").update({ status: "pausada" }).eq("id", versaoId).eq("status", "processando");
+    return { fim: false, parado: true, executadas: [] as string[] };
+  }
   const ok = (s: string) => s === "concluido" || s === "ignorado";
   const status = new Map<string, string>(lista.map((t) => [t.agente, t.status]));
   const saidas: Record<string, unknown> = Object.fromEntries(lista.filter((t) => ok(t.status)).map((t) => [t.agente, t.saida]));

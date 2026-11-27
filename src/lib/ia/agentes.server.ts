@@ -93,7 +93,7 @@ disciplina_predominante e disciplinas_secundarias: use arquitetonico, estrutural
 finalidade: frase curta do propósito do documento. assuntos: lista ABERTA de todos os conjuntos técnicos presentes (ex.: "Planta de fundações", "Detalhamento de pilares", "Vigas", "Lajes") — vários quando houver, sem se limitar a uma lista fixa.
 confianca 0–100: baixa quando o texto for insuficiente (ex.: PDF escaneado sem texto).`,
       blocos.join("\n\n---\n\n"),
-      { uso: ctx.uso },
+      { uso: ctx.uso, rapido: true },
     );
     for (const c of r?.documentos ?? []) {
       const d = lote.find((x) => x.id === c.id);
@@ -175,7 +175,7 @@ async function lerPagina(ctx: Ctx, p: PaginaRow, doc: Doc | undefined) {
     leituraSchema,
     LEITOR,
     `Documento: ${doc?.nome ?? ""} · Disciplina informada no envio (apenas ponto de partida): ${doc?.disciplina ?? ""} · Página ${p.numero}/${doc?.paginas ?? "?"}\n\nTEXTO EXTRAÍDO DA PÁGINA:\n${p.texto.slice(0, 30000) || "(sem texto selecionável — leia pela imagem)"}`,
-    { imagemUrl: await urlImagem(ctx, p.imagem_path), uso },
+    { imagemUrl: await urlImagem(ctx, p.imagem_path), uso, rapido: true },
   );
   ctx.uso.tokens += uso.tokens;
   if (!r) throw new Error("Leitura sem resultado válido");
@@ -193,14 +193,14 @@ async function revisarPagina(ctx: Ctx, p: PaginaRow, doc: Doc | undefined) {
     revisaoSchema,
     `Você é o REVISOR DE PÁGINA. Compare a página original (imagem + texto) com a extração produzida. Verifique omissões de elementos, tabelas, legendas, notas, cotas, quantidades e especificações. Liste em omissoes SOMENTE itens que faltam (no mesmo formato). completo=true quando nada relevante faltar.\n${REGRAS}`,
     `Documento: ${doc?.nome ?? ""} · Página ${p.numero}\n\nTEXTO DA PÁGINA:\n${p.texto.slice(0, 25000) || "(sem texto — use a imagem)"}\n\nEXTRAÇÃO PRODUZIDA (${ext.itens.length} itens):\n${ext.itens.map((i) => `- ${i.ref ? i.ref + " " : ""}${i.nome} | ${i.tipo} | ${i.ambiente} | ${i.quantidade ?? "-"} ${i.unidade} | ${i.atributos}`).join("\n")}`,
-    { imagemUrl: await urlImagem(ctx, p.imagem_path), uso },
+    { imagemUrl: await urlImagem(ctx, p.imagem_path), uso, rapido: true },
   );
   ctx.uso.tokens += uso.tokens;
   if (!r) throw new Error("Revisão sem resultado válido");
   const novos = r.omissoes ?? [];
   const extracao = { ...ext, itens: [...ext.itens, ...novos], revisao: r.observacao };
   // Encontrou omissões: volta para nova verificação (no máximo 2 revisões); depois fica validada.
-  const voltar = novos.length > 0 && !r.completo && p.revisoes < 1;
+  const voltar = false; // uma única revisão por página (economia de créditos)
   await ctx.db
     .from("analise_paginas")
     .update({ status: voltar ? "interpretada" : "validada", extracao: JSON.parse(JSON.stringify(extracao)), revisoes: p.revisoes + 1, tokens: (p.tokens ?? 0) + uso.tokens })

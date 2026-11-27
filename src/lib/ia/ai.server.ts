@@ -3,7 +3,9 @@ import { NoObjectGeneratedError, Output, streamText } from "ai";
 import type { z } from "zod";
 
 // Modelo mais avançado disponível — usado por todos os agentes de leitura e interpretação.
-const MODEL = "openai/gpt-6-astra";
+const MODELO_AVANCADO = "openai/gpt-6-astra";
+/** Modelo mais barato para etapas mecânicas (triagem, leitura e revisão de página). */
+const MODELO_RAPIDO = "openai/gpt-6-luna";
 
 export type Uso = { tokens: number };
 
@@ -12,7 +14,7 @@ export async function gerarObjeto<T>(
   schema: z.ZodType<T>,
   system: string,
   prompt: string,
-  opts?: { imagemUrl?: string | undefined; uso?: Uso; esforco?: "low" | "medium" },
+  opts?: { imagemUrl?: string | undefined; uso?: Uso; esforco?: "low" | "medium"; rapido?: boolean },
 ): Promise<T | null> {
   const apiKey = process.env["LOVABLE_API_KEY"];
   if (!apiKey) throw new Error("LOVABLE_API_KEY não configurada");
@@ -22,7 +24,7 @@ export async function gerarObjeto<T>(
     headers: { "Lovable-API-Key": apiKey, "X-Lovable-AIG-SDK": "vercel-ai-sdk" },
   });
   const common = {
-    model: provider.responses(MODEL),
+    model: provider.responses(opts?.rapido ? MODELO_RAPIDO : MODELO_AVANCADO),
     system,
     output: Output.object({ schema }),
     providerOptions: {

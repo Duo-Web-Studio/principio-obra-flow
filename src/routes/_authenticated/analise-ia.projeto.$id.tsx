@@ -101,7 +101,7 @@ function Page() {
 
       {ultima && ultimaPausada && (
         <div className="mb-4 rounded-xl border border-border bg-muted/50 px-4 py-3 text-sm">
-          Versão {ultima.numero} pausada. Nenhuma etapa nova é executada e nenhum crédito é consumido. O que já foi feito está salvo; use "Retomar análise" para continuar de onde parou.
+          Versão {ultima.numero} pausada (por você ou pelo limite de gasto da análise). Nenhuma etapa nova é executada e nenhum crédito é consumido. O que já foi feito está salvo; use "Retomar análise" para continuar de onde parou.
         </div>
       )}
       {ultima && ultimaProcessando && versao && versao.id !== ultima.id && (
