@@ -4,6 +4,7 @@ import { gerarObjeto, type Uso } from "./ai.server";
 import { decidirDisciplina, NAO_CLASSIFICADO, unirAssuntos, type PerfilDocumento } from "./classificacao";
 import type { Db } from "./db.server";
 import { quantidadeComPerdaPrevista } from "./perdas";
+import { separarDuplicados } from "./duplicados";
 
 export interface Ctx {
   db: Db;
@@ -174,7 +175,7 @@ async function lerPagina(ctx: Ctx, p: PaginaRow, doc: Doc | undefined) {
   const r = await gerarObjeto(
     leituraSchema,
     LEITOR,
-    `Documento: ${doc?.nome ?? ""} · Disciplina informada no envio (apenas ponto de partida): ${doc?.disciplina ?? ""} · Página ${p.numero}/${doc?.paginas ?? "?"}\n\nTEXTO EXTRAÍDO DA PÁGINA:\n${p.texto.slice(0, 30000) || "(sem texto selecionável — leia pela imagem)"}`,
+    `Documento: ${doc?.nome ?? ""} · Disciplina informada no envio (apenas ponto de partida): ${doc?.disciplina ?? ""} · Página ${p.numero}/${doc?.paginas ?? "?"}\n\nTEXTO EXTRAÍDO DA PÁGINA:\n${p.texto.slice(0, 12000) || "(sem texto selecionável — leia pela imagem)"}`,
     { imagemUrl: await urlImagem(ctx, p.imagem_path), uso, rapido: true },
   );
   ctx.uso.tokens += uso.tokens;
@@ -192,7 +193,7 @@ async function revisarPagina(ctx: Ctx, p: PaginaRow, doc: Doc | undefined) {
   const r = await gerarObjeto(
     revisaoSchema,
     `Você é o REVISOR DE PÁGINA. Compare a página original (imagem + texto) com a extração produzida. Verifique omissões de elementos, tabelas, legendas, notas, cotas, quantidades e especificações. Liste em omissoes SOMENTE itens que faltam (no mesmo formato). completo=true quando nada relevante faltar.\n${REGRAS}`,
-    `Documento: ${doc?.nome ?? ""} · Página ${p.numero}\n\nTEXTO DA PÁGINA:\n${p.texto.slice(0, 25000) || "(sem texto — use a imagem)"}\n\nEXTRAÇÃO PRODUZIDA (${ext.itens.length} itens):\n${ext.itens.map((i) => `- ${i.ref ? i.ref + " " : ""}${i.nome} | ${i.tipo} | ${i.ambiente} | ${i.quantidade ?? "-"} ${i.unidade} | ${i.atributos}`).join("\n")}`,
+    `Documento: ${doc?.nome ?? ""} · Página ${p.numero}\n\nTEXTO DA PÁGINA:\n${p.texto.slice(0, 8000) || "(sem texto — use a imagem)"}\n\nEXTRAÇÃO PRODUZIDA (${ext.itens.length} itens):\n${ext.itens.map((i) => `- ${i.ref ? i.ref + " " : ""}${i.nome} | ${i.tipo} | ${i.ambiente} | ${i.quantidade ?? "-"} ${i.unidade} | ${i.atributos}`).join("\n")}`,
     { imagemUrl: await urlImagem(ctx, p.imagem_path), uso, rapido: true },
   );
   ctx.uso.tokens += uso.tokens;
@@ -679,9 +680,19 @@ type Linha = { nome: string; unidade: string; etapa: string; quantidade: number;
 async function quantitativos(ctx: Ctx) {
   const els = await elementos(ctx);
   const naoIdentificados: { ref: string; nome: string; motivo: string }[] = [];
+  const { unicos, duplicados } = separarDuplicados(els.map((e) => ({ ...e, quantidade: e.quantidade == null ? null : Number(e.quantidade), pavimento: e.pavimento_ref ?? e.pavimento ?? "", ambiente: e.ambiente_ref ?? e.ambiente ?? "" })));
+  const ids = new Set(unicos.map((e) => e.id));
+  if (duplicados.length) {
+    await pendencia(ctx, "quantitativos", {
+      tipo: "inconsistencia",
+      severidade: "media",
+      titulo: `${duplicados.length} item(ns) repetido(s) contado(s) uma vez só`,
+      descricao: `Mesmo item, quantidade e local lidos mais de uma vez:\n${duplicados.slice(0, 15).map((d) => `• ${d.item.ref} ${d.item.nome} = ${d.original.ref}`).join("\n")}\nConfira se são realmente o mesmo item.`,
+    });
+  }
   const agrupar = (cat: string) => {
     const m = new Map<string, Linha>();
-    for (const e of els.filter((x) => x.categoria === cat)) {
+    for (const e of els.filter((x) => x.categoria === cat && ids.has(x.id))) {
       const mem = e.memoria_calculo as MemoriaCalculo | null;
       if (e.quantidade == null) {
         naoIdentificados.push({ ref: e.ref, nome: e.nome, motivo: mem?.formula || "Quantidade não informada no projeto" });
@@ -799,8 +810,9 @@ async function auditor(ctx: Ctx) {
   if (!els.length) await pendencia(ctx, "auditor", { tipo: "inconsistencia", severidade: "alta", titulo: "Nenhum item identificado", descricao: "Os documentos não geraram itens. Verifique se os PDFs foram enviados nas disciplinas corretas." });
   const cob = ctx.saidas["auditor_cobertura"] as { paginas: number; validadas: number; completa: boolean } | undefined;
   const ras = ctx.saidas["auditor_rastreabilidade"] as { sem_origem: number } | undefined;
-  const completa = !!cob?.completa && (ras?.sem_origem ?? 0) === 0;
-  const resumo = `${completa ? "Análise completa" : "Análise concluída com pendências"} · cobertura ${cob?.validadas ?? 0}/${cob?.paginas ?? 0} páginas validadas · ${ras?.sem_origem ?? 0} item(ns) sem origem`;
+  const { count: graves } = await ctx.db.from("analise_pendencias").select("id", { count: "exact", head: true }).eq("versao_id", ctx.versaoId).eq("severidade", "alta").eq("resolvida", false);
+  const completa = !!cob?.completa && (ras?.sem_origem ?? 0) === 0 && (graves ?? 0) === 0;
+  const resumo = `${completa ? "Análise completa" : "Análise concluída com pendências"} · cobertura ${cob?.validadas ?? 0}/${cob?.paginas ?? 0} páginas validadas · ${ras?.sem_origem ?? 0} item(ns) sem origem${graves ? ` · ${graves} pendência(s) grave(s)` : ""}`;
   await ctx.db.from("analise_versoes").update({ confianca: media, resumo }).eq("id", ctx.versaoId);
   return { ajustados, confianca: media, completa };
 }

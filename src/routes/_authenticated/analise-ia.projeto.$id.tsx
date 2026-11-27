@@ -20,6 +20,7 @@ import {
   type Documento, type Elemento, type Pagina, type Pendencia, type Tarefa,
 } from "@/lib/ia/ia-api";
 import { executarPasso, iniciarVersao, pausarAnalise } from "@/lib/ia/orquestrador.functions";
+import { tetoTokens } from "@/lib/ia/teto";
 import { assinaturaPlano, desvincularObra, sincronizarObra, ultimaSincronizacao } from "@/lib/ia/sincronizar-obra";
 import { fmtDate } from "@/lib/obras-api";
 import { cn } from "@/lib/utils";
@@ -145,7 +146,7 @@ function Page() {
             <TabsContent value="documentos" className="mt-4"><Documentos documentos={documentos} analiseId={id} bloqueado={processando} onRevisao={() => setVersaoSel(null)} /></TabsContent>
             <TabsContent value="versoes" className="mt-4"><Versoes versoes={versoes} atual={vd.elementos} anterior={vdAnt?.elementos} numero={versao.numero} /></TabsContent>
             <TabsContent value="enviar" className="mt-4">
-              <Enviar analiseId={id} obraId={analise.obra_id} versaoId={versao.id} vinculada={analise.vinculada_obra} tarefas={vd.tarefas} elementos={vd.elementos} limite={limite} pronta={versao.status === "revisao" && versao.id === versoes[0]?.id} />
+              <Enviar analiseId={id} obraId={analise.obra_id} versaoId={versao.id} vinculada={analise.vinculada_obra} tarefas={vd.tarefas} elementos={vd.elementos} pendencias={vd.pendencias} limite={limite} pronta={versao.status === "revisao" && versao.id === versoes[0]?.id} />
             </TabsContent>
           </Tabs>
         </>
@@ -186,7 +187,10 @@ function useOrquestrador(versaoId: string | undefined, ativo: boolean, onPasso: 
 function Resumo({ versao, vd, limite, paginas }: { versao: { numero: number; confianca: number | null; status: string; resumo: string }; vd: { tarefas: Tarefa[]; elementos: Elemento[]; pendencias: Pendencia[] }; limite: number; paginas: Pagina[] }) {
   const feitas = vd.tarefas.filter((t) => t.status === "concluido" || t.status === "ignorado").length;
   const revisar = vd.elementos.filter((e) => e.status_revisao === "pendente" && e.confianca < limite).length;
+  const gasto = vd.tarefas.reduce((s, t) => s + (t.tokens ?? 0), 0) + paginas.reduce((s, p) => s + (p.tokens ?? 0), 0);
+  const fmt = (n: number) => n >= 1000 ? `${Math.round(n / 1000)} mil` : String(n);
   const cards = [
+    { l: `Tokens gastos (limite ${fmt(tetoTokens(paginas.length))})`, v: fmt(gasto) },
     { l: "Páginas validadas", v: `${paginas.filter((p) => p.status === "validada").length}/${paginas.length}` },
     { l: "Agentes concluídos", v: `${feitas}/${vd.tarefas.length}` },
     { l: "Elementos", v: String(vd.elementos.filter((e) => e.categoria === "elemento").length) },
@@ -197,7 +201,7 @@ function Resumo({ versao, vd, limite, paginas }: { versao: { numero: number; con
   return (
     <>
     {versao.resumo && <p className={cn("mb-3 rounded-xl px-4 py-2 text-sm font-medium", versao.resumo.startsWith("Análise completa") ? "bg-success/10 text-success" : "bg-warning/10")}>{versao.resumo}</p>}
-    <div className="grid grid-cols-2 gap-3 md:grid-cols-4 lg:grid-cols-7">
+    <div className="grid grid-cols-2 gap-3 md:grid-cols-4 lg:grid-cols-8">
       {cards.map((c) => (
         <div key={c.l} className="surface min-w-0 p-4">
           <p className="font-display text-2xl font-bold tabular-nums">{c.v}</p>
@@ -673,7 +677,7 @@ type CronoEtapa = { nome: string; inicio: string; fim: string; servicos: { nome:
 type MatPrev = { nome: string; unidade: string; etapa: string; quantidade_prevista: number; elementos: string[] };
 type Compra = { nome: string; unidade: string; quantidade: number; comprar_ate: string | null };
 
-function Enviar({ analiseId, obraId, versaoId, vinculada, tarefas, elementos, limite, pronta }: { analiseId: string; obraId: string; versaoId: string; vinculada: boolean; tarefas: Tarefa[]; elementos: Elemento[]; limite: number; pronta: boolean }) {
+function Enviar({ analiseId, obraId, versaoId, vinculada, tarefas, elementos, pendencias, limite, pronta }: { analiseId: string; obraId: string; versaoId: string; vinculada: boolean; tarefas: Tarefa[]; elementos: Elemento[]; pendencias: Pendencia[]; limite: number; pronta: boolean }) {
   const qc = useQueryClient();
   const [busy, setBusy] = useState(false);
   const saida = (a: string) => tarefas.find((t) => t.agente === a)?.saida as Record<string, unknown> | undefined;
@@ -684,6 +688,7 @@ function Enviar({ analiseId, obraId, versaoId, vinculada, tarefas, elementos, li
     .filter((m) => !m.elementos.every((id) => rejeitados.has(id)))
     .map((m) => ({ ...m, comprar_ate: compras.find((x) => x.nome === m.nome && x.unidade === m.unidade)?.comprar_ate ?? null }));
   const bloqueados = elementos.filter((e) => e.status_revisao === "pendente" && e.confianca < limite).length;
+  const graves = pendencias.filter((p) => p.severidade === "alta" && !p.resolvida).length;
   const assinatura = assinaturaPlano(crono, materiais);
   const { data: ultima, refetch } = useQuery({ queryKey: ["ia", "sinc", analiseId], queryFn: () => ultimaSincronizacao(analiseId) });
   const rodando = useRef(false);
@@ -705,7 +710,7 @@ function Enviar({ analiseId, obraId, versaoId, vinculada, tarefas, elementos, li
     }
   };
 
-  const podeSinc = pronta && bloqueados === 0 && crono.length > 0;
+  const podeSinc = pronta && bloqueados === 0 && graves === 0 && crono.length > 0;
   useEffect(() => {
     if (vinculada && podeSinc && ultima !== undefined && ultima?.assinatura !== assinatura) void sincronizar(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -724,6 +729,7 @@ function Enviar({ analiseId, obraId, versaoId, vinculada, tarefas, elementos, li
             </p>
             {ultima && <p className="mt-1 text-xs text-success">Última atualização em {new Date(ultima.created_at).toLocaleString("pt-BR")}.</p>}
             {bloqueados > 0 && <p className="mt-1 text-xs text-destructive">{bloqueados} item(ns) com confiança abaixo de {limite}% precisam de revisão{vinculada ? " para a obra ser atualizada" : " antes de vincular"}.</p>}
+            {graves > 0 && <p className="mt-1 text-xs text-destructive">{graves} pendência(s) grave(s) precisam ser resolvidas na aba Pendências{vinculada ? " para a obra ser atualizada" : " antes de vincular"}.</p>}
             {!pronta && <p className="mt-1 text-xs text-muted-foreground">{vinculada ? "A obra será atualizada quando o processamento terminar." : "Disponível quando a versão mais recente terminar o processamento."}</p>}
           </div>
           {vinculada ? (
