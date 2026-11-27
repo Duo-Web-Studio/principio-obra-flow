@@ -17,7 +17,9 @@ export interface Ctx {
 
 type Doc = { id: string; nome: string; nome_exibicao: string | null; descricao: string | null; formato: string; disciplina: string; tipo: string; paginas: number; pdf_equivalente_id: string | null; consolidado: unknown; perfil: PerfilDocumento | null };
 
-const PAG_LOTE = 4;
+const PAG_LOTE = 2;
+/** Página presa em leitura/revisão (servidor interrompido) volta à fila após este tempo. */
+const PAGINA_TRAVADA_MS = 2 * 60 * 1000;
 const DOC_LOTE = 2;
 const MAX_CHARS = 110000;
 const TRAVADA_MS = 6 * 60 * 1000;
@@ -172,12 +174,17 @@ async function lerPagina(ctx: Ctx, p: PaginaRow, doc: Doc | undefined) {
   }
   await ctx.db.from("analise_paginas").update({ status: "lendo", iniciado_em: new Date().toISOString() }).eq("id", p.id);
   const uso: Uso = { tokens: 0 };
-  const r = await gerarObjeto(
-    leituraSchema,
-    LEITOR,
-    `Documento: ${doc?.nome ?? ""} · Disciplina informada no envio (apenas ponto de partida): ${doc?.disciplina ?? ""} · Página ${p.numero}/${doc?.paginas ?? "?"}\n\nTEXTO EXTRAÍDO DA PÁGINA:\n${p.texto.slice(0, 12000) || "(sem texto selecionável — leia pela imagem)"}`,
-    { imagemUrl: await urlImagem(ctx, p.imagem_path), uso, rapido: true },
-  );
+  const imagemUrl = await urlImagem(ctx, p.imagem_path);
+  const base = `Documento: ${doc?.nome ?? ""} · Disciplina informada no envio (apenas ponto de partida): ${doc?.disciplina ?? ""} · Página ${p.numero}/${doc?.paginas ?? "?"}\n\nTEXTO EXTRAÍDO DA PÁGINA:\n${p.texto.slice(0, 12000) || "(sem texto selecionável — leia pela imagem)"}`;
+  let r = await gerarObjeto(leituraSchema, LEITOR, base, { imagemUrl, uso, rapido: true });
+  // Prancha densa: resposta cortada/inválida. Nova tentativa com mais espaço e itens agrupados (ex.: vigas iguais numa linha).
+  if (!r)
+    r = await gerarObjeto(
+      leituraSchema,
+      LEITOR,
+      `${base}\n\nATENÇÃO: página muito densa. Seja compacto: agrupe elementos repetidos do mesmo tipo e mesma seção em um único item (ref "V101–V117", atributos com a lista), use trechos curtos e atributos resumidos.`,
+      { imagemUrl, uso, rapido: true, maxTokens: 32000 },
+    );
   ctx.uso.tokens += uso.tokens;
   if (!r) throw new Error("Leitura sem resultado válido");
   await ctx.db
@@ -217,7 +224,7 @@ async function leitura(ctx: Ctx) {
   if (error) throw error;
   const todas = data as PaginaRow[];
   const agora = Date.now();
-  const travada = (p: PaginaRow) => !!p.iniciado_em && agora - Date.parse(p.iniciado_em) > TRAVADA_MS;
+  const travada = (p: PaginaRow) => !!p.iniciado_em && agora - Date.parse(p.iniciado_em) > PAGINA_TRAVADA_MS;
   const lote = todas
     .filter((p) => p.status === "pendente" || p.status === "interpretada" || ((p.status === "lendo" || p.status === "revisando") && travada(p)))
     .slice(0, PAG_LOTE);

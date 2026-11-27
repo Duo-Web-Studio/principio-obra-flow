@@ -19,7 +19,7 @@ import {
   adicionarDocumentos, analiseQuery, atualizarDocumento, configDocumentalQuery, paginasQuery, aprovarConfiaveis, editarPendencia, removerElemento, responderPendencia, restaurarElemento, revisarElemento, tentarNovamente, urlDocumento, versaoQuery,
   type Documento, type Elemento, type Pagina, type Pendencia, type Tarefa,
 } from "@/lib/ia/ia-api";
-import { executarPasso, iniciarVersao, pausarAnalise } from "@/lib/ia/orquestrador.functions";
+import { executarPasso, iniciarVersao, pausarAnalise, retentarPaginas } from "@/lib/ia/orquestrador.functions";
 import { tetoTokens } from "@/lib/ia/teto";
 import { assinaturaPlano, desvincularObra, sincronizarObra, ultimaSincronizacao } from "@/lib/ia/sincronizar-obra";
 import { fmtDate } from "@/lib/obras-api";
@@ -294,6 +294,22 @@ const COR_PAGINA: Record<string, string> = {
   validada: "bg-success", ilegivel: "bg-warning", erro: "bg-destructive",
 };
 
+function RetentarPaginas({ analiseId }: { analiseId: string }) {
+  const qc = useQueryClient();
+  const retentar = useServerFn(retentarPaginas);
+  const [ocupado, setOcupado] = useState(false);
+  return (
+    <Button size="sm" variant="outline" className="mt-2" disabled={ocupado} onClick={async () => {
+      setOcupado(true);
+      try { const r = await retentar({ data: { analiseId } }); toast.success(`${r.paginas} página(s) voltaram para a fila.`); await qc.invalidateQueries({ queryKey: ["ia"] }); }
+      catch (e) { toast.error(e instanceof Error ? e.message : "Não foi possível."); }
+      setOcupado(false);
+    }}>
+      {ocupado ? <Loader2 className="size-4 animate-spin" /> : <RefreshCw className="size-4" />} Tentar novamente as páginas com erro
+    </Button>
+  );
+}
+
 function Cobertura({ documentos, paginas, elementos, pendencias, relacoes }: { documentos: Documento[]; paginas: Pagina[]; elementos: Elemento[]; pendencias: Pendencia[]; relacoes: number }) {
   const [abrir, setAbrir] = useState<string | null>(null);
   const grupos = new Map<string, Documento[]>();
@@ -348,6 +364,7 @@ function Cobertura({ documentos, paginas, elementos, pendencias, relacoes }: { d
                         <span key={p.id} title={`Página ${p.numero}: ${STATUS_PAGINA[p.status] ?? p.status} · ${p.itens} itens${p.erro ? ` · ${p.erro}` : ""}`} className={cn("size-3 rounded-sm", COR_PAGINA[p.status] ?? "bg-line")} />
                       ))}
                     </div>
+                    {dp.some((p) => p.status === "erro") && <RetentarPaginas analiseId={d.analise_id} />}
                     {abrir === d.id && (
                       <ul className="mt-2 grid gap-1 text-xs sm:grid-cols-2 lg:grid-cols-3">
                         {dp.map((p) => <li key={p.id} className="rounded-lg bg-concrete/40 px-2 py-1">Pág. {p.numero}: {STATUS_PAGINA[p.status] ?? p.status} · {p.itens} itens{p.erro ? <span className="text-destructive"> · {p.erro}</span> : null}</li>)}

@@ -1,5 +1,5 @@
 import { createOpenAI } from "@ai-sdk/openai";
-import { NoObjectGeneratedError, Output, streamText } from "ai";
+import { generateText, NoObjectGeneratedError, Output } from "ai";
 import type { z } from "zod";
 
 // Modelo mais avançado disponível — usado por todos os agentes de leitura e interpretação.
@@ -14,7 +14,7 @@ export async function gerarObjeto<T>(
   schema: z.ZodType<T>,
   system: string,
   prompt: string,
-  opts?: { imagemUrl?: string | undefined; uso?: Uso; esforco?: "low" | "medium"; rapido?: boolean },
+  opts?: { imagemUrl?: string | undefined; uso?: Uso; esforco?: "low" | "medium"; rapido?: boolean; maxTokens?: number },
 ): Promise<T | null> {
   const apiKey = process.env["LOVABLE_API_KEY"];
   if (!apiKey) throw new Error("LOVABLE_API_KEY não configurada");
@@ -27,6 +27,7 @@ export async function gerarObjeto<T>(
     model: provider.responses(opts?.rapido ? MODELO_RAPIDO : MODELO_AVANCADO),
     system,
     output: Output.object({ schema }),
+    ...(opts?.maxTokens ? { maxOutputTokens: opts.maxTokens } : {}),
     providerOptions: {
       openai: {
         forceReasoning: true,
@@ -37,16 +38,17 @@ export async function gerarObjeto<T>(
       },
     },
   } as const;
-  const result = opts?.imagemUrl
-    ? streamText({
-        ...common,
-        messages: [{ role: "user", content: [{ type: "text", text: prompt }, { type: "image", image: new URL(opts.imagemUrl) }] }],
-      })
-    : streamText({ ...common, prompt });
+  // Resposta completa de uma vez (sem streaming): evita remontar o JSON parcial a cada pedaço,
+  // o que estourava o limite de CPU do servidor em pranchas densas.
   try {
-    const out = (await result.output) as T;
-    if (opts?.uso) opts.uso.tokens += (await result.usage).totalTokens ?? 0;
-    return out;
+    const result = opts?.imagemUrl
+      ? await generateText({
+          ...common,
+          messages: [{ role: "user", content: [{ type: "text", text: prompt }, { type: "image", image: new URL(opts.imagemUrl) }] }],
+        })
+      : await generateText({ ...common, prompt });
+    if (opts?.uso) opts.uso.tokens += result.usage.totalTokens ?? 0;
+    return result.output as T;
   } catch (error) {
     if (NoObjectGeneratedError.isInstance(error) && error.text) {
       try {

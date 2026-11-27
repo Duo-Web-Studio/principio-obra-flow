@@ -2,7 +2,7 @@ import { agenteById, type AgenteId } from "./agentes";
 import type { Db } from "./db.server";
 import { excedeuTeto } from "./teto";
 
-const PARALELO = 4;
+const PARALELO = 2;
 /** Tarefas antigas sem reserva (antes do pulso existir). */
 const TRAVADA_MS = 6 * 60 * 1000;
 /** Reserva renovada a cada pulso; se a página/servidor parar, a etapa é retomada em ~90 s. */

@@ -106,3 +106,22 @@ export const pausarAnalise = createServerFn({ method: "POST" })
     if (data.pausar) await db.from("agente_tarefas").update({ status: "pendente", lease_ate: null }).eq("versao_id", v.id).eq("status", "executando");
     return { ok: true };
   });
+
+/** Recoloca na fila as páginas que falharam (sem refazer as já validadas). */
+export const retentarPaginas = createServerFn({ method: "POST" })
+  .inputValidator((d) => z.object({ analiseId: z.string().uuid() }).parse(d))
+  .handler(async ({ data }) => {
+    const { dbDoChamador } = await import("./db.server");
+    const db = dbDoChamador();
+    const { data: an } = await db.from("analises").select("id, versao_atual").eq("id", data.analiseId).single();
+    if (!an) throw new Error("Análise não encontrada");
+    const { data: v } = await db.from("analise_versoes").select("id, status").eq("analise_id", an.id).eq("numero", an.versao_atual).single();
+    if (!v) throw new Error("Versão não encontrada");
+    const { data: leit } = await db.from("agente_tarefas").select("id, status").eq("versao_id", v.id).eq("agente", "leitura").maybeSingle();
+    if (leit?.status === "concluido") throw new Error("A leitura desta versão já terminou. Use “Nova revisão” para reprocessar.");
+    const { data: pags } = await db.from("analise_paginas")
+      .update({ status: "pendente", tentativas: 0, erro: null, iniciado_em: null })
+      .eq("analise_id", an.id).in("status", ["erro", "lendo", "revisando"]).select("id");
+    if (leit && leit.status === "erro") await db.from("agente_tarefas").update({ status: "pendente", erro: null, lease_ate: null }).eq("id", leit.id);
+    return { paginas: pags?.length ?? 0 };
+  });
