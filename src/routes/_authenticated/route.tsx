@@ -31,11 +31,8 @@ export const Route = createFileRoute("/_authenticated")({
       const { data: rows } = await supabase.from("user_roles").select("role").eq("user_id", user.id);
       return (rows ?? []).map((r) => r.role as AppRole);
     };
-    let roles = await loadRoles();
-    if (!roles.length) {
-      const { data: claimed } = await supabase.rpc("claim_first_admin");
-      if (claimed) roles = await loadRoles();
-    }
+    // Sem papel → tela "Acesso pendente". O admin inicial é definido no banco (db/banco-novo/README.md).
+    const roles = await loadRoles();
     const { data: profile } = await supabase.from("profiles").select("nome, email, ativo").eq("id", user.id).maybeSingle();
     const role: AppRole | null = roles.includes("admin") ? "admin" : roles.includes("compras") ? "compras" : null;
     const session: SessionInfo = {

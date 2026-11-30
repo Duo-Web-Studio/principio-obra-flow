@@ -20,22 +20,22 @@ export const Route = createFileRoute("/auth")({
   component: AuthPage,
 });
 
-type Mode = "login" | "setup" | "forgot";
+// Sem cadastro público: contas são criadas pelo admin (Configurações → Usuários) e o admin inicial
+// é definido no banco (db/banco-novo/README.md).
+type Mode = "login" | "forgot";
 
 function AuthPage() {
   const navigate = useNavigate();
   const [mode, setMode] = useState<Mode>("login");
-  const [noAdmin, setNoAdmin] = useState(false);
   const [loading, setLoading] = useState(false);
   const [sent, setSent] = useState<string | null>(null);
-  const [form, setForm] = useState({ nome: "", email: "", senha: "" });
+  const [form, setForm] = useState({ email: "", senha: "" });
 
   useEffect(() => {
     if (AUTH_DISABLED) { navigate({ to: "/", replace: true }); return; }
     supabase.auth.getUser().then(({ data }) => {
       if (data.user) navigate({ to: "/", replace: true });
     });
-    supabase.rpc("admin_exists").then(({ data }) => setNoAdmin(data === false));
   }, [navigate]);
 
   const submit = async (e: React.FormEvent) => {
@@ -46,15 +46,6 @@ function AuthPage() {
         const { error } = await supabase.auth.signInWithPassword({ email: form.email, password: form.senha });
         if (error) throw error;
         navigate({ to: "/", replace: true });
-      } else if (mode === "setup") {
-        const { data, error } = await supabase.auth.signUp({
-          email: form.email,
-          password: form.senha,
-          options: { emailRedirectTo: window.location.origin, data: { nome: form.nome } },
-        });
-        if (error) throw error;
-        if (data.session) navigate({ to: "/", replace: true });
-        else setSent("Enviamos um link de confirmação para o seu e-mail. Confirme e depois entre aqui.");
       } else {
         const { error } = await supabase.auth.resetPasswordForEmail(form.email, {
           redirectTo: `${window.location.origin}/reset-password`,
@@ -70,7 +61,7 @@ function AuthPage() {
     }
   };
 
-  const title = mode === "login" ? "Entrar" : mode === "setup" ? "Criar administrador" : "Recuperar senha";
+  const title = mode === "login" ? "Entrar" : "Recuperar senha";
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
@@ -84,11 +75,9 @@ function AuthPage() {
         <div className="surface p-6">
           <h1 className="font-display text-3xl font-bold">{title}</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            {mode === "setup"
-              ? "Primeiro acesso: esta conta será a administradora do sistema."
-              : mode === "forgot"
-                ? "Informe seu e-mail para receber o link."
-                : "Acesso restrito à equipe da Princípio Construtora."}
+            {mode === "forgot"
+              ? "Informe seu e-mail para receber o link."
+              : "Acesso restrito à equipe da Princípio Construtora."}
           </p>
           {sent ? (
             <div className="mt-6 space-y-4">
@@ -99,12 +88,6 @@ function AuthPage() {
             </div>
           ) : (
             <form onSubmit={submit} className="mt-6 grid gap-4">
-              {mode === "setup" && (
-                <div className="grid gap-1.5">
-                  <Label>Nome</Label>
-                  <Input required value={form.nome} onChange={(e) => setForm({ ...form, nome: e.target.value })} className="h-10 rounded-xl" />
-                </div>
-              )}
               <div className="grid gap-1.5">
                 <Label>E-mail</Label>
                 <Input type="email" required autoComplete="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} className="h-10 rounded-xl" />
@@ -112,20 +95,15 @@ function AuthPage() {
               {mode !== "forgot" && (
                 <div className="grid gap-1.5">
                   <Label>Senha</Label>
-                  <Input type="password" required minLength={8} autoComplete={mode === "setup" ? "new-password" : "current-password"} value={form.senha} onChange={(e) => setForm({ ...form, senha: e.target.value })} className="h-10 rounded-xl" />
+                  <Input type="password" required minLength={8} autoComplete="current-password" value={form.senha} onChange={(e) => setForm({ ...form, senha: e.target.value })} className="h-10 rounded-xl" />
                 </div>
               )}
               <Button type="submit" className="h-10 rounded-xl" disabled={loading}>
-                {loading ? "Aguarde..." : mode === "login" ? "Entrar" : mode === "setup" ? "Criar conta" : "Enviar link"}
+                {loading ? "Aguarde..." : mode === "login" ? "Entrar" : "Enviar link"}
               </Button>
               <div className="flex flex-col gap-1 text-center text-sm">
                 {mode === "login" ? (
-                  <>
-                    <button type="button" className="text-muted-foreground hover:text-foreground" onClick={() => setMode("forgot")}>Esqueci minha senha</button>
-                    {noAdmin && (
-                      <button type="button" className="font-medium text-primary" onClick={() => setMode("setup")}>Primeiro acesso? Criar administrador</button>
-                    )}
-                  </>
+                  <button type="button" className="text-muted-foreground hover:text-foreground" onClick={() => setMode("forgot")}>Esqueci minha senha</button>
                 ) : (
                   <button type="button" className="text-muted-foreground hover:text-foreground" onClick={() => setMode("login")}>Voltar para o login</button>
                 )}

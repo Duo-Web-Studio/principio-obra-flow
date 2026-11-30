@@ -1250,3 +1250,27 @@ cd <repository-name>
 npm i
 npm run dev
 ```
+
+## Rodar localmente no Mac
+
+Requisitos, instalados só no seu usuário e sem `sudo`:
+
+```sh
+curl -fsSL https://bun.sh/install | bash                                         # Bun → ~/.bun
+curl -fsSo- https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.3/install.sh | bash # nvm → ~/.nvm
+nvm install 22                                                                     # Node 22 LTS
+```
+
+Abra um terminal novo para carregar o PATH e rode:
+
+```sh
+bun install                 # usa bun.lock (não altere com npm)
+cp .env.example .env        # preencha com o Supabase NOVO; o .env nunca vai para o Git
+bun run dev                 # http://localhost:8080
+bun run test                # testes unitários (Vitest)
+bun run test:banco-novo     # verifica as migrações + segurança num Postgres em memória (sem banco real)
+bunx tsc --noEmit           # checagem de tipos
+bun run build               # build de produção em .output/ (não faz deploy)
+```
+
+O banco novo e o administrador inicial estão descritos em [db/banco-novo/README.md](db/banco-novo/README.md).
