@@ -1269,8 +1269,46 @@ cp .env.example .env        # preencha com o Supabase NOVO; o .env nunca vai par
 bun run dev                 # http://localhost:8080
 bun run test                # testes unitários (Vitest)
 bun run test:banco-novo     # verifica as migrações + segurança num Postgres em memória (sem banco real)
-bunx tsc --noEmit           # checagem de tipos
+bun run typecheck           # checagem de tipos
 bun run build               # build de produção em .output/ (não faz deploy)
+bun run start               # roda o build de produção (Node 22) em http://localhost:3000
 ```
 
 O banco novo e o administrador inicial estão descritos em [db/banco-novo/README.md](db/banco-novo/README.md).
+
+## Publicar fora da Lovable
+
+O build não depende mais da Lovable. A configuração do Vite fica em [vite.config.ts](vite.config.ts), e os pacotes vêm do registro público do npm ([bunfig.toml](bunfig.toml)).
+Por padrão, o build gera um servidor Node em `.output/` (preset `node-server` do Nitro).
+
+**Hospedagem com Node (Render, Railway, Fly.io, VPS, Docker):**
+
+| Etapa | Comando |
+|---|---|
+| Instalação | `bun install --frozen-lockfile` |
+| Build | `bun run build` |
+| Início | `node .output/server/index.mjs` (ou `bun run start`) |
+| Versão do Node | 22 |
+
+O servidor escuta em `PORT` (padrão 3000) e `HOST`. Os arquivos de `/assets/*` já saem com cache longo (`immutable`).
+
+**Vercel, Netlify ou Cloudflare:** o destino é detectado sozinho no build da plataforma. Para forçar outro destino, defina `NITRO_PRESET` (por exemplo `vercel`, `netlify` ou `cloudflare-module`) no ambiente de build.
+
+**Variáveis na hospedagem** (valores do Supabase novo, em Project Settings → API Keys; modelo em [.env.example](.env.example)):
+
+| Variável | Quando é lida | Obrigatória | Segredo |
+|---|---|---|---|
+| `VITE_SUPABASE_URL` | build | sim | não |
+| `VITE_SUPABASE_PUBLISHABLE_KEY` | build | sim | não (é pública) |
+| `SUPABASE_URL` | execução | sim | não |
+| `SUPABASE_PUBLISHABLE_KEY` | execução | sim | não (é pública) |
+| `SUPABASE_SERVICE_ROLE_KEY` | execução | sim (criação de usuários) | **sim** |
+| `IA_PROCESSAR_SECRET` | execução | fase da IA | **sim** |
+| `OPENAI_API_KEY`, `OPENAI_MODELO_*` | execução | fase da IA | **sim** (a chave) |
+| `PORT`, `HOST`, `NITRO_PRESET` | execução / build | não | não |
+
+As variáveis `VITE_*` vão para o código do navegador **no momento do build**: elas precisam existir na etapa de build, e qualquer mudança exige um novo build.
+Segredos nunca recebem o prefixo `VITE_` e nunca entram no Git. Configure-os só no painel da hospedagem.
+Sem `IA_PROCESSAR_SECRET`, a rota `/api/public/ia/processar` responde 500 e não executa nada. Isso é esperado até a fase da IA.
+
+**Supabase Auth do projeto novo:** em URL Configuration, use a URL publicada como Site URL e adicione `<url-publicada>/reset-password` às Redirect URLs (ver [db/banco-novo/README.md](db/banco-novo/README.md)).

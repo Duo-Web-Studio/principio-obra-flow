@@ -23,4 +23,5 @@
 - Material stock is derived from `estoque_movimentos` (entradas/saídas) against `obra_materiais_previstos` in `src/lib/estoque.ts` — why: balance is never stored, single source of truth.
 - Análise IA reads PDF only; DWG upload was removed by user decision — old `formato`/`pdf_equivalente_id` columns stay unused.
 - Human edits on `modelo_elementos` set `editado_manual` (manual additions use `agente='manual'`; exclusions set `removido_revisao`, never delete); reruns keep edited rows, copy them to new versions, and drop AI duplicates by `ref` with a divergence pendência (`passo.server.ts`) — why: field corrections must survive reprocessing.
+- Build config is our own `vite.config.ts` (no `@lovable.dev/vite-tanstack-config`); packages resolve from the public npm registry (`bunfig.toml`), and Nitro defaults to `node-server` (`NITRO_PRESET` overrides) — why: the app is installed and hosted outside Lovable.
 - Secrets live only in local `.env` (gitignored) or the hosting env; `.env.example` documents every variable with placeholders — why: secrets must never enter the repo.
