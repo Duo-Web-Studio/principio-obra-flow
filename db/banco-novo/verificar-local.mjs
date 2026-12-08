@@ -6,6 +6,7 @@
 import { PGlite } from "@electric-sql/pglite";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { ARQUIVO_UNICO, montar } from "./montar-arquivo-unico.mjs";
 
 const raiz = process.argv[2] ?? process.cwd();
 const db = new PGlite();
@@ -35,7 +36,7 @@ async function comoPapel(papel, sub, fn) {
 }
 
 // ---- Stubs mínimos do que o Supabase já traz ----
-await db.exec(`
+const STUBS = `
   create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls;
   grant usage on schema public to anon, authenticated, service_role;
   -- padrão do Supabase: tudo que for criado no public fica concedido aos três papéis
@@ -55,7 +56,8 @@ await db.exec(`
   grant all on storage.objects, storage.buckets to anon, authenticated, service_role;
 
   create publication supabase_realtime;
-`);
+`;
+await db.exec(STUBS);
 
 // ---- Migrações existentes, na ordem ----
 const sup = readdirSync(join(raiz, "supabase/migrations"))
@@ -260,6 +262,60 @@ ok(
   buckets.rows.length === 2 && buckets.rows.every((b) => b.public === false),
   "buckets obras-capas e projetos existem e são privados",
 );
+
+// ---- Arquivo único (o que vai para o banco novo) ----
+// Precisa estar atualizado e produzir exatamente o mesmo catálogo que os arquivos aplicados um a um.
+const unico = readFileSync(join(raiz, ARQUIVO_UNICO), "utf8");
+ok(unico === montar(raiz), `${ARQUIVO_UNICO} está atualizado (senão: bun run banco-novo:montar)`);
+const CATALOGO = `
+  select string_agg(x, E'\n' order by x) as f from (
+    select 'col ' || table_name || '.' || column_name || ' ' || data_type || ' ' || is_nullable || ' ' || coalesce(column_default, '')
+      from information_schema.columns where table_schema = 'public'
+    union all select 'pol ' || schemaname || '.' || tablename || '.' || policyname || ' ' || array_to_string(roles, ',') || ' ' || cmd || ' ' || coalesce(qual, '') || ' ' || coalesce(with_check, '')
+      from pg_policies where schemaname in ('public', 'storage')
+    union all select 'rel ' || c.relname || ' ' || c.relkind::text || ' rls=' || c.relrowsecurity || ' ' || coalesce(c.relacl::text, '')
+      from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public'
+    union all select 'colacl ' || c.relname || '.' || a.attname || ' ' || a.attacl::text
+      from pg_attribute a join pg_class c on c.oid = a.attrelid join pg_namespace n on n.oid = c.relnamespace
+      where n.nspname = 'public' and a.attacl is not null
+    union all select 'fn ' || p.proname || '(' || pg_get_function_identity_arguments(p.oid) || ') secdef=' || p.prosecdef || ' ' || coalesce(p.proacl::text, '')
+      from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public'
+    union all select 'bucket ' || id || ' public=' || public from storage.buckets
+    union all select 'pub ' || pubname || ' ' || tablename from pg_publication_tables
+    union all select 'defacl ' || defaclobjtype::text || ' ' || coalesce(defaclnamespace::regnamespace::text, '-') || ' ' || defaclacl::text from pg_default_acl
+  ) t(x)`;
+const db2 = new PGlite();
+await db2.exec(STUBS);
+let erroUnico = null;
+try {
+  await db2.exec(unico);
+} catch (e) {
+  erroUnico = String(e.message);
+}
+ok(
+  erroUnico === null,
+  "arquivo único aplica num banco vazio" + (erroUnico ? ": " + erroUnico : ""),
+);
+const [f1, f2] = [(await db.query(CATALOGO)).rows[0].f, (await db2.query(CATALOGO)).rows[0].f];
+ok(f1 === f2, "arquivo único gera o mesmo catálogo (tabelas, políticas, grants, funções, buckets)");
+if (f1 !== f2) {
+  const [a, b] = [new Set(f1.split("\n")), new Set(f2.split("\n"))];
+  for (const l of a) if (!b.has(l)) console.log("  só arquivos separados: " + l);
+  for (const l of b) if (!a.has(l)) console.log("  só arquivo único:      " + l);
+}
+let erroRepetido = null;
+try {
+  await db2.exec(unico);
+} catch (e) {
+  erroRepetido = String(e.message);
+  await db2.exec("rollback"); // a transação do arquivo fica abortada; o COMMIT final nunca rodou
+}
+ok(
+  /não está vazio/.test(erroRepetido ?? ""),
+  "arquivo único recusa banco que já tem tabelas (ex.: Lovable)",
+);
+ok((await db2.query(CATALOGO)).rows[0].f === f2, "recusa não altera nada (transação desfeita)");
+await db2.close();
 
 console.log(falhas ? `\n${falhas} verificação(ões) FALHARAM` : "\nTodas as verificações passaram");
 process.exit(falhas ? 1 : 0);

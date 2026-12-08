@@ -5,15 +5,24 @@ Ela fica fora de `supabase/migrations` e de `drizzle/migrations` de propósito, 
 
 ## 1. Ordem de aplicação
 
-Num projeto Supabase novo, pelo SQL Editor ou por `psql "$URL_DO_BANCO_NOVO" -v ON_ERROR_STOP=1 -f <arquivo>`:
+**Use o arquivo único `db/banco-novo/banco-novo-completo.sql`.** Aplique pelo SQL Editor ou por `psql "$URL_DO_BANCO_NOVO" -v ON_ERROR_STOP=1 -f db/banco-novo/banco-novo-completo.sql`.
+Ele é gerado por `bun run banco-novo:montar` e junta, numa **única transação**, os arquivos abaixo na ordem correta:
 
 1. `supabase/migrations/*.sql`, em ordem de nome (6 arquivos: estrutura, papéis, obras, Análise IA).
 2. `drizzle/migrations/0000_…` até `0005_…`, em ordem (sincronização com a obra, documentos, estoque, edição manual, lease e tentativas).
 3. `db/banco-novo/0001_seguranca_auth.sql`.
 
-O passo 3 remove as políticas `tmp_anon_*` criadas nos passos 1 e 2. Ele roda numa transação e termina com uma autoverificação: se sobrar qualquer acesso anônimo, nada é aplicado.
+Os passos 1 e 2 criam as políticas `tmp_anon_*` e o `claim_first_admin()` herdados da Lovable. O passo 3 remove tudo isso.
+No arquivo único, os três passos entram juntos ou nenhum entra. Por isso o banco nunca fica com esses acessos abertos.
+O arquivo começa com uma trava: recusa qualquer banco que já tenha tabelas em `public`, como o banco da Lovable.
+Ele termina com a autoverificação do passo 3. Se sobrar acesso anônimo, grant de escrita em `user_roles`/`profiles`, `TRUNCATE` para `authenticated`, tabela sem RLS ou bucket público, nada é aplicado.
+Não edite o arquivo único à mão: altere as fontes e rode `bun run banco-novo:montar`.
 
-Para conferir localmente, sem banco real: `bun run test:banco-novo` aplica tudo num Postgres em memória (PGlite) e testa anon, usuário sem papel, admin e usuário desativado.
+Para conferir localmente, sem banco real, rode `bun run test:banco-novo`. Ele aplica os arquivos um a um num Postgres em memória (PGlite) e testa anon, usuário sem papel, admin e usuário desativado.
+Depois aplica o arquivo único num banco vazio e confere se o resultado é idêntico: tabelas, políticas, grants, funções e buckets.
+Também confere se o arquivo único está atualizado e se a trava recusa um banco já populado.
+
+Depois de aplicar, as ferramentas de migração (`supabase db push`, `drizzle-kit migrate`) não sabem que essas migrações já rodaram. Não as use neste banco sem antes registrar o histórico. Se rodarem, o primeiro comando falha, porque os objetos já existem, e nada é reaplicado.
 
 ## 2. Configuração do Supabase Auth
 

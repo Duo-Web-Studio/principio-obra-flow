@@ -11,6 +11,7 @@
     "lint": "eslint .",
     "test": "vitest run",
     "test:banco-novo": "node db/banco-novo/verificar-local.mjs",
+    "banco-novo:montar": "node db/banco-novo/montar-arquivo-unico.mjs",
     "format": "prettier --write ."
   },
   "overrides": {
