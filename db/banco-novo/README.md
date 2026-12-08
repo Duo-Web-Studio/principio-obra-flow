@@ -35,5 +35,5 @@ Ninguém vira admin por se cadastrar. A função `claim_first_admin()` foi remov
 
 ## 4. O que fica para depois
 
-- **Agendamento da Análise IA (fase da IA)**: o job do `pg_cron`/`pg_net` que chama `POST <url-do-app>/api/public/ia/processar` a cada 2 minutos não está no repositório. Ele precisa enviar `Authorization: Bearer <IA_PROCESSAR_SECRET>`. Sem o segredo correto, a rota responde 401. Sem o segredo configurado no servidor, responde 500 e nunca executa nada.
+- **Agendamento da Análise IA**: depois que o app estiver publicado, aplique `db/banco-novo/0002_agendador_ia.sql`. Antes, crie no Vault (SQL Editor) os segredos `ia_processar_url` (URL pública do app, `https://…`) e `ia_processar_secret` (o mesmo valor de `IA_PROCESSAR_SECRET`); o arquivo recusa aplicar sem eles. O job `ia-processar` chama `POST <url-do-app>/api/public/ia/processar` a cada 2 minutos com `Authorization: Bearer …`. Sem o segredo correto, a rota responde 401. Sem o segredo configurado no servidor, responde 500 e nunca executa nada.
 - **Tipos**: depois de aplicar tudo, regenerar `src/integrations/supabase/types.ts` a partir do banco novo (`supabase gen types typescript`).
