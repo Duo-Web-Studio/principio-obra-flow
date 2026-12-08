@@ -2,29 +2,29 @@ import { createOpenAI } from "@ai-sdk/openai";
 import { generateText, NoObjectGeneratedError, Output } from "ai";
 import type { z } from "zod";
 
-// Modelo mais avançado disponível — usado por todos os agentes de leitura e interpretação.
-const MODELO_AVANCADO = "openai/gpt-6-astra";
+// Modelo mais avançado — usado por todos os agentes de leitura e interpretação.
+// Ids da API da OpenAI (sem o prefixo "openai/" que o gateway da Lovable usava); sobrescreva por env.
+const MODELO_AVANCADO_PADRAO = "gpt-6-astra";
 /** Modelo mais barato para etapas mecânicas (triagem, leitura e revisão de página). */
-const MODELO_RAPIDO = "openai/gpt-6-luna";
+const MODELO_RAPIDO_PADRAO = "gpt-6-luna";
 
 export type Uso = { tokens: number };
 
-/** Chamada estruturada ao Lovable AI Gateway (Responses API, em streaming). Retorna null em falha de formato. */
+/** Chamada estruturada direto à API da OpenAI (Responses API). Retorna null em falha de formato. */
 export async function gerarObjeto<T>(
   schema: z.ZodType<T>,
   system: string,
   prompt: string,
   opts?: { imagemUrl?: string | undefined; uso?: Uso; esforco?: "low" | "medium"; rapido?: boolean; maxTokens?: number },
 ): Promise<T | null> {
-  const apiKey = process.env["LOVABLE_API_KEY"];
-  if (!apiKey) throw new Error("LOVABLE_API_KEY não configurada");
-  const provider = createOpenAI({
-    baseURL: "https://ai.gateway.lovable.dev/v1",
-    apiKey,
-    headers: { "Lovable-API-Key": apiKey, "X-Lovable-AIG-SDK": "vercel-ai-sdk" },
-  });
+  const apiKey = process.env["OPENAI_API_KEY"];
+  if (!apiKey) throw new Error("OPENAI_API_KEY não configurada");
+  const provider = createOpenAI({ apiKey });
+  const modelo = opts?.rapido
+    ? process.env["OPENAI_MODELO_RAPIDO"] || MODELO_RAPIDO_PADRAO
+    : process.env["OPENAI_MODELO_AVANCADO"] || MODELO_AVANCADO_PADRAO;
   const common = {
-    model: provider.responses(opts?.rapido ? MODELO_RAPIDO : MODELO_AVANCADO),
+    model: provider.responses(modelo),
     system,
     output: Output.object({ schema }),
     ...(opts?.maxTokens ? { maxOutputTokens: opts.maxTokens } : {}),
