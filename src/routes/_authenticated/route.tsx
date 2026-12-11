@@ -16,6 +16,16 @@ export interface SessionInfo {
 
 const COMPRAS_ALLOWED = ["/compras", "/configuracoes"];
 
+// Só em `bun run dev`: entra sozinho com a conta de DEV_LOGIN_EMAIL/DEV_LOGIN_SENHA (.env local),
+// pulando a tela de login. No build __DEV_LOGIN__ é null (vite.config.ts) e o login continua obrigatório.
+declare const __DEV_LOGIN__: { email: string; senha: string } | null;
+async function loginAutomaticoDev() {
+  if (!import.meta.env.DEV || !__DEV_LOGIN__) return false;
+  const { error } = await supabase.auth.signInWithPassword({ email: __DEV_LOGIN__.email, password: __DEV_LOGIN__.senha });
+  if (error) console.warn("Login automático de desenvolvimento falhou:", error.message);
+  return !error;
+}
+
 export const Route = createFileRoute("/_authenticated")({
   ssr: false,
   beforeLoad: async ({ location }) => {
@@ -23,7 +33,8 @@ export const Route = createFileRoute("/_authenticated")({
       const session: SessionInfo = { userId: "", email: "", nome: "Visitante", role: "admin", ativo: true };
       return { session };
     }
-    const { data, error } = await supabase.auth.getUser();
+    let { data, error } = await supabase.auth.getUser();
+    if ((error || !data.user) && (await loginAutomaticoDev())) ({ data, error } = await supabase.auth.getUser());
     if (error || !data.user) throw redirect({ to: "/auth" });
     const user = data.user;
 

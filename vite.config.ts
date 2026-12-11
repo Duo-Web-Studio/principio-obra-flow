@@ -22,6 +22,14 @@ export default defineConfig(({ command, mode }) => {
     envDefine[`import.meta.env.${key}`] = JSON.stringify(value);
   }
 
+  // Login automático só em `bun run dev` (DEV_LOGIN_* do .env local, sem prefixo VITE_ para nunca
+  // entrar no import.meta.env do build). No build vira null e o trecho some do bundle.
+  const devLogin = loadEnv(mode, process.cwd(), "DEV_LOGIN_");
+  envDefine["__DEV_LOGIN__"] =
+    command === "serve" && devLogin["DEV_LOGIN_EMAIL"] && devLogin["DEV_LOGIN_SENHA"]
+      ? JSON.stringify({ email: devLogin["DEV_LOGIN_EMAIL"], senha: devLogin["DEV_LOGIN_SENHA"] })
+      : "null";
+
   const plugins: PluginOption[] = [
     tailwindcss(),
     tsConfigPaths({ projects: ["./tsconfig.json"] }),
