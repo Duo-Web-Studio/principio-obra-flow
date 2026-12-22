@@ -1,5 +1,6 @@
 import { agenteById, type AgenteId } from "./agentes";
 import type { Db } from "./db.server";
+import type { Database } from "@/integrations/supabase/types";
 
 const PARALELO = 2;
 /** Tarefas antigas sem reserva (antes do pulso existir). */
@@ -32,6 +33,8 @@ export async function executarPassoVersao(db: Db, versaoId: string) {
 
   // Reserva atômica: só quem consegue marcar a tarefa a executa (página aberta e agendamento nunca rodam a mesma etapa juntos).
   const prontas: typeof lista = [];
+  /** Reserva (lease) de cada etapa que esta chamada executa: só quem ainda a detém pode renovar ou gravar o resultado. */
+  const reserva = new Map<string, string>();
   for (const t of candidatas) {
     // Etapa que caiu no meio (servidor cortou) volta no máximo MAX_QUEDAS vezes; depois vira erro e a análise pausa,
     // em vez de repetir para sempre gastando créditos.
@@ -49,12 +52,13 @@ export async function executarPassoVersao(db: Db, versaoId: string) {
     }
     const inc = !!agenteById(t.agente)?.incremental;
     const primeira = !inc || !t.iniciado_em || t.status === "erro";
+    const lease = new Date(agora + LEASE_MS).toISOString();
     let q = db.from("agente_tarefas")
-      .update({ status: "executando", lease_ate: new Date(agora + LEASE_MS).toISOString(), ...(primeira ? { iniciado_em: new Date().toISOString(), saida: {} } : {}), erro: null, ...(caiu ? { tentativas: (t.tentativas ?? 0) + 1 } : {}) })
+      .update({ status: "executando", lease_ate: lease, ...(primeira ? { iniciado_em: new Date().toISOString(), saida: {} } : {}), erro: null, ...(caiu ? { tentativas: (t.tentativas ?? 0) + 1 } : {}) })
       .eq("id", t.id).eq("status", t.status);
     if (t.status === "executando") q = t.lease_ate ? q.eq("lease_ate", t.lease_ate) : q.is("lease_ate", null);
     const { data: r } = await q.select("id");
-    if (r?.length) prontas.push(t);
+    if (r?.length) { prontas.push(t); reserva.set(t.id, lease); }
   }
 
   await Promise.all(
@@ -62,7 +66,22 @@ export async function executarPassoVersao(db: Db, versaoId: string) {
       const ctx = { db, versaoId: versao.id, analiseId: versao.analise_id, obraId: versao.analises!.obra_id, saidas, uso: { tokens: 0 } };
       const inc = !!agenteById(t.agente)?.incremental;
       const primeira = !inc || !t.iniciado_em || t.status === "erro";
-      const pulso = setInterval(() => { void db.from("agente_tarefas").update({ lease_ate: new Date(Date.now() + LEASE_MS).toISOString() }).eq("id", t.id).eq("status", "executando"); }, PULSO_MS);
+      // Pulso renova a própria reserva; se outra chamada a assumiu (ex.: o Mac dormiu e a reserva expirou), esta perde a posse
+      // e não grava o resultado por cima do da outra.
+      let meuLease = reserva.get(t.id)!;
+      let pulsoEmCurso: PromiseLike<unknown> = Promise.resolve();
+      const pulso = setInterval(() => {
+        const novoLease = new Date(Date.now() + LEASE_MS).toISOString();
+        pulsoEmCurso = db.from("agente_tarefas").update({ lease_ate: novoLease }).eq("id", t.id).eq("status", "executando").eq("lease_ate", meuLease).select("id")
+          .then(({ data }) => { if (data?.length) meuLease = novoLease; });
+      }, PULSO_MS);
+      const encerrar = async (patch: Database["public"]["Tables"]["agente_tarefas"]["Update"]) => {
+        clearInterval(pulso);
+        await pulsoEmCurso;
+        const { data } = await db.from("agente_tarefas").update(patch).eq("id", t.id).eq("status", "executando").eq("lease_ate", meuLease).select("id");
+        if (!data?.length) console.warn(`[agente ${t.agente}] resultado descartado: a etapa foi assumida por outra execução`);
+        return !!data?.length;
+      };
       if (primeira) {
         if (t.agente === "integrador") await db.from("modelo_elementos").update({ pavimento_ref: null, ambiente_ref: null }).eq("versao_id", versao.id);
         // Edições manuais da equipe são preservadas: não são apagadas ao refazer o agente.
@@ -84,15 +103,11 @@ export async function executarPassoVersao(db: Db, versaoId: string) {
         const ignorado = saida && typeof saida === "object" && saida["ignorado"] === true;
         const continuar = saida && typeof saida === "object" && saida["continuar"] === true;
         const novo = continuar ? "pendente" : ignorado ? "ignorado" : "concluido";
-        clearInterval(pulso);
-        await db.from("agente_tarefas").update({ status: novo, lease_ate: null, saida: JSON.parse(JSON.stringify(saida ?? {})), tokens: (t.tokens ?? 0) + ctx.uso.tokens, ...(continuar ? {} : { finalizado_em: new Date().toISOString() }) }).eq("id", t.id);
-        status.set(t.agente, novo);
+        if (await encerrar({ status: novo, lease_ate: null, saida: JSON.parse(JSON.stringify(saida ?? {})), tokens: (t.tokens ?? 0) + ctx.uso.tokens, ...(continuar ? {} : { finalizado_em: new Date().toISOString() }) })) status.set(t.agente, novo);
       } catch (e) {
-        clearInterval(pulso);
         console.error(`[agente ${t.agente}]`, e);
         const msg = e instanceof Error ? e.message : "Falha desconhecida";
-        await db.from("agente_tarefas").update({ status: "erro", lease_ate: null, erro: msg.slice(0, 500), finalizado_em: new Date().toISOString() }).eq("id", t.id);
-        status.set(t.agente, "erro");
+        if (await encerrar({ status: "erro", lease_ate: null, erro: msg.slice(0, 500), finalizado_em: new Date().toISOString() })) status.set(t.agente, "erro");
       }
     }),
   );
