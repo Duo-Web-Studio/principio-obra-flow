@@ -203,8 +203,11 @@ export async function editarPendencia(id: string, patch: { resposta?: string | n
   ok(await supabase.from("analise_pendencias").update(patch).eq("id", id));
 }
 
+/** Recoloca a etapa na fila e tira a versão do estado "erro" (senão o orquestrador não a executa). */
 export async function tentarNovamente(tarefaId: string) {
-  ok(await supabase.from("agente_tarefas").update({ status: "pendente", erro: null, tentativas: 0, lease_ate: null }).eq("id", tarefaId));
+  const t = ok(await supabase.from("agente_tarefas").update({ status: "pendente", erro: null, tentativas: 0, lease_ate: null }).eq("id", tarefaId).select("versao_id").single());
+  const v = ok(await supabase.from("analise_versoes").update({ status: "processando" }).eq("id", t.versao_id).eq("status", "erro").select("analise_id"));
+  if (v[0]) ok(await supabase.from("analises").update({ status: "processando" }).eq("id", v[0].analise_id).eq("status", "erro"));
 }
 
 type CronoEtapa = { nome: string; inicio: string; fim: string; servicos: { nome: string; inicio: string; fim: string; quantidade: string }[] };
