@@ -2,6 +2,7 @@ import { z } from "zod";
 import { agenteById, COORDENADORES, disciplinaNome, type AgenteId } from "./agentes";
 import { gerarObjeto, type Uso } from "./ai.server";
 import { parseAtributos } from "./atributos";
+import { consolidarPaginaUnica } from "./consolidacao";
 import { decidirDisciplina, NAO_CLASSIFICADO, unirAssuntos, type PerfilDocumento } from "./classificacao";
 import type { Db } from "./db.server";
 import { quantidadeComPerdaPrevista } from "./perdas";
@@ -318,6 +319,15 @@ async function consolidarDocumento(ctx: Ctx, d: Doc) {
   };
   if (!linhas.length) {
     await ctx.db.from("analise_documentos").update({ consolidado: { itens: [], referencias: [] }, perfil: JSON.parse(JSON.stringify(perfil)) }).eq("id", d.id);
+    return;
+  }
+  // PDF de uma página só (comum: uma prancha por arquivo): não há páginas a unir — a leitura já validada vira a consolidação,
+  // sem nova chamada à IA (que reescrevia ~100 itens e levava minutos por prancha).
+  if ((pags ?? []).length === 1) {
+    const p = pags![0]!;
+    const ext = p.extracao as Partial<z.infer<typeof leituraSchema>>;
+    const out = consolidarPaginaUnica(p.numero, ext.itens ?? [], ext.referencias ?? []);
+    await ctx.db.from("analise_documentos").update({ consolidado: JSON.parse(JSON.stringify(out)), perfil: JSON.parse(JSON.stringify(perfil)) }).eq("id", d.id);
     return;
   }
   // Blocos de páginas quando o documento é grande; cada bloco é consolidado e o resultado é unido.
