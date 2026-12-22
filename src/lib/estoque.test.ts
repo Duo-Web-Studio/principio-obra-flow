@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { planejarMateriais, resumoConsumo } from "./estoque";
+import { necessidadesCompra, planejarMateriais, resumoConsumo } from "./estoque";
 
 const hoje = "2026-10-12";
 
@@ -60,5 +60,30 @@ describe("resumoConsumo", () => {
     expect(c).toMatchObject({ previsto: 10, utilizado: 9, descartado: 1, total: 10, perdaPct: 10, saldoPrevisto: 1 });
     const a = r.find((l) => l.material === "Arame")!;
     expect(a).toMatchObject({ previsto: 0, utilizado: 2, descartado: 0, perdaPct: 0, saldoPrevisto: -2 });
+  });
+});
+
+describe("necessidadesCompra", () => {
+  const linhas = planejarMateriais(
+    [
+      { material: "Cimento CP-II", unidade: "sc", quantidade: 100, etapa: "Fundação", comprar_ate: "2027-01-10" },
+      { material: "Areia média", unidade: "m³", quantidade: 10, etapa: "Fundação", comprar_ate: null },
+      { material: "Concreto — não identificado", unidade: "m³", quantidade: 3, etapa: "Fundação", comprar_ate: null },
+    ],
+    [{ material: "Areia média", unidade: "m³", tipo: "entrada", quantidade: 10 }],
+    "2027-01-01",
+  );
+  it("desconta o que já está pedido e ignora o que o estoque atende", () => {
+    const n = necessidadesCompra(linhas, [{ descricao: " cimento cp-ii ", unidade: "SC", quantidade: 30 }]);
+    expect(n.map((x) => [x.material, x.pedido, x.falta])).toEqual([
+      ["Cimento CP-II", 30, 70],
+      ["Concreto — não identificado", 0, 3],
+    ]);
+  });
+  it("marca material sem especificação", () => {
+    expect(necessidadesCompra(linhas, []).find((x) => x.material.startsWith("Concreto"))?.especificacaoPendente).toBe(true);
+  });
+  it("material todo pedido fica com falta zero", () => {
+    expect(necessidadesCompra(linhas, [{ descricao: "Cimento CP-II", unidade: "sc", quantidade: 120 }])[0]?.falta).toBe(0);
   });
 });

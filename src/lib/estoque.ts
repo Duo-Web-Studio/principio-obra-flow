@@ -106,3 +106,30 @@ export function resumoConsumo(
   }
   return [...mapa.values()].sort((a, b) => a.material.localeCompare(b.material));
 }
+
+/** Status de compra já pedida e ainda não recebida (ao receber, a compra vira entrada no estoque). */
+export const STATUS_COMPRA_EM_ANDAMENTO = ["Solicitada", "Aprovada", "Comprada", "Aguardando entrega"] as const;
+
+export type Necessidade = LinhaMaterial & {
+  /** Quantidade já pedida em compras em andamento. */
+  pedido: number;
+  /** O que ainda falta pedir: comprar − pedido (mín. 0). */
+  falta: number;
+  /** Material sem especificação definida no projeto: não dá para comprar antes de definir. */
+  especificacaoPendente: boolean;
+};
+
+/** O que a obra ainda precisa pedir: "comprar" do planejamento menos as compras em andamento do mesmo material e unidade. */
+export function necessidadesCompra(linhas: LinhaMaterial[], emAndamento: { descricao: string; unidade: string; quantidade: number }[]): Necessidade[] {
+  const pedidos = new Map<string, number>();
+  for (const i of emAndamento) {
+    const k = chaveMaterial(i.descricao, i.unidade);
+    pedidos.set(k, (pedidos.get(k) ?? 0) + (Number(i.quantidade) || 0));
+  }
+  return linhas
+    .filter((l) => l.comprar > 0)
+    .map((l) => {
+      const pedido = arred(pedidos.get(l.chave) ?? 0);
+      return { ...l, pedido, falta: arred(Math.max(0, l.comprar - pedido)), especificacaoPendente: /n[aã]o identificad/i.test(l.material) };
+    });
+}

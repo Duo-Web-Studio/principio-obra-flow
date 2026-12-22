@@ -4,6 +4,7 @@ import { Plus } from "lucide-react";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { ComprasBoard } from "@/components/features/ComprasBoard";
 import { NewPurchaseSheet } from "@/components/compras/NewPurchaseSheet";
+import { NecessidadesCompra, type ItemSolicitacao } from "@/components/compras/NecessidadesCompra";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useCompras } from "@/lib/compras-store";
@@ -26,6 +27,10 @@ function Page() {
   const { projects } = useCompras();
   const [obraId, setObraId] = useState("todas");
   const [nova, setNova] = useState(false);
+  // Solicitação pré-preenchida a partir de "O que comprar".
+  const [pre, setPre] = useState<{ obraId: string; itens: ItemSolicitacao[]; etapas: string[] } | null>(null);
+  const filtroObra = obraId !== "todas" ? obraId : undefined;
+  const projetoPadrao = pre?.obraId ?? filtroObra;
   return (
     <div>
       <PageHeader
@@ -44,8 +49,14 @@ function Page() {
           </>
         }
       />
-      <ComprasBoard {...(obraId !== "todas" ? { obraId } : {})} />
-      <NewPurchaseSheet open={nova} onOpenChange={setNova} {...(obraId !== "todas" ? { defaultProjectId: obraId } : {})} initial={SOLICITADA} />
+      <NecessidadesCompra {...(filtroObra ? { obraId: filtroObra } : {})} onGerar={(o, itens, etapas) => { setPre({ obraId: o, itens, etapas }); setNova(true); }} />
+      <ComprasBoard {...(filtroObra ? { obraId: filtroObra } : {})} />
+      <NewPurchaseSheet
+        open={nova}
+        onOpenChange={(v) => { setNova(v); if (!v) setPre(null); }}
+        {...(projetoPadrao ? { defaultProjectId: projetoPadrao } : {})}
+        initial={pre ? { status: "Solicitada", description: `Materiais${pre.etapas.length ? ` — ${pre.etapas.join(", ")}` : ""}`, items: pre.itens } : SOLICITADA}
+      />
     </div>
   );
 }
