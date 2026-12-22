@@ -141,7 +141,7 @@ function Page() {
             <TabsContent value="quantitativos" className="mt-4"><Quantitativos tarefas={vd.tarefas} elementos={vd.elementos} documentos={documentos} /></TabsContent>
             <TabsContent value="comparar" className="mt-4"><CompararVersoes versaoId={versao.id} numero={versao.numero} /></TabsContent>
             <TabsContent value="modelo" className="mt-4"><Modelo elementos={vd.elementos} documentos={documentos} limite={limite} versaoId={versao.id} analiseId={id} bloqueado={processando} onRecalculo={() => setVersaoSel(null)} /></TabsContent>
-            <TabsContent value="pendencias" className="mt-4"><Pendencias pendencias={vd.pendencias} /></TabsContent>
+            <TabsContent value="pendencias" className="mt-4"><Pendencias pendencias={vd.pendencias} analiseId={id} processando={processando} /></TabsContent>
             <TabsContent value="documentos" className="mt-4"><Documentos documentos={documentos} analiseId={id} bloqueado={processando} onRevisao={() => setVersaoSel(null)} /></TabsContent>
             <TabsContent value="versoes" className="mt-4"><Versoes versoes={versoes} atual={vd.elementos} anterior={vdAnt?.elementos} numero={versao.numero} /></TabsContent>
             <TabsContent value="enviar" className="mt-4">
@@ -195,12 +195,13 @@ function Resumo({ versao, vd, limite, paginas }: { versao: { numero: number; con
     { l: "Elementos", v: String(vd.elementos.filter((e) => e.categoria === "elemento").length) },
     { l: "Materiais", v: String(vd.elementos.filter((e) => e.categoria === "material").length) },
     { l: "Serviços", v: String(vd.elementos.filter((e) => e.categoria === "servico").length) },
+    { l: "Sem medida (a medir)", v: String(vd.elementos.filter((e) => e.categoria !== "elemento" && e.quantidade == null).length) },
     { l: "Exigem revisão", v: String(revisar) },
   ];
   return (
     <>
     {versao.resumo && <p className={cn("mb-3 rounded-xl px-4 py-2 text-sm font-medium", versao.resumo.startsWith("Análise completa") ? "bg-success/10 text-success" : "bg-warning/10")}>{versao.resumo}</p>}
-    <div className="grid grid-cols-2 gap-3 md:grid-cols-4 lg:grid-cols-8">
+    <div className="grid grid-cols-2 gap-3 md:grid-cols-5 lg:grid-cols-9">
       {cards.map((c) => (
         <div key={c.l} className="surface min-w-0 p-4">
           <p className="font-display text-2xl font-bold tabular-nums">{c.v}</p>
@@ -408,7 +409,7 @@ function Modelo({ elementos, documentos, limite, versaoId, analiseId, bloqueado,
   const [edit, setEdit] = useState<Elemento | null>(null);
   const [novoItem, setNovoItem] = useState(false);
   const docNome = (id: string | null) => documentos.find((d) => d.id === id)?.nome ?? "—";
-  const lista = elementos.filter((e) => (cat === "todos" || e.categoria === cat) && (filtro === "todos" || (filtro === "revisar" ? e.status_revisao === "pendente" && e.confianca < limite : filtro === "editados" ? e.editado_manual : filtro === "removidos" ? e.removido_revisao : e.status_revisao === filtro)));
+  const lista = elementos.filter((e) => (cat === "todos" || e.categoria === cat) && (filtro === "todos" || (filtro === "revisar" ? e.status_revisao === "pendente" && e.confianca < limite : filtro === "editados" ? e.editado_manual : filtro === "sem_medida" ? e.categoria !== "elemento" && e.quantidade == null : filtro === "removidos" ? e.removido_revisao : e.status_revisao === filtro)));
   const refresh = () => qc.invalidateQueries({ queryKey: ["ia", "versao", versaoId] });
   const acao = async (e: Elemento, a: "aprovado" | "rejeitado") => { await revisarElemento(e, a); refresh(); };
 
@@ -428,6 +429,7 @@ function Modelo({ elementos, documentos, limite, versaoId, analiseId, bloqueado,
             <SelectItem value="aprovado">Aprovados</SelectItem>
             <SelectItem value="corrigido">Corrigidos</SelectItem>
             <SelectItem value="rejeitado">Rejeitados</SelectItem>
+            <SelectItem value="sem_medida">Sem medida</SelectItem>
             <SelectItem value="editados">Editados manualmente</SelectItem>
             <SelectItem value="removidos">Excluídos</SelectItem>
           </SelectContent>
@@ -492,12 +494,33 @@ function Modelo({ elementos, documentos, limite, versaoId, analiseId, bloqueado,
   );
 }
 
-function Pendencias({ pendencias }: { pendencias: Pendencia[] }) {
+function Pendencias({ pendencias, analiseId, processando }: { pendencias: Pendencia[]; analiseId: string; processando: boolean }) {
   const qc = useQueryClient();
+  const iniciar = useServerFn(iniciarVersao);
   const [resp, setResp] = useState<Record<string, string>>({});
+  const [recalculando, setRecalculando] = useState(false);
+  // Respostas às perguntas do Complementador voltam para a análise: nova versão refaz só o complementador e o que depende dele.
+  const respondidas = pendencias.filter((p) => p.agente === "complementador" && p.resolvida && p.resposta?.trim() && p.resposta !== "Marcada como resolvida").length;
+  const recalcular = async () => {
+    setRecalculando(true);
+    try {
+      await iniciar({ data: { analiseId, reprocessar: ["complementador"], preservarLeitura: true, motivo: `Recálculo com ${respondidas} resposta(s) do usuário` } });
+      await qc.invalidateQueries({ queryKey: ["ia"] });
+      toast.success("Recalculando os itens sem medida com as suas respostas.");
+    } catch (e) { toast.error(e instanceof Error ? e.message : "Não foi possível recalcular."); }
+    setRecalculando(false);
+  };
   if (!pendencias.length) return <div className="surface p-8 text-center text-sm text-muted-foreground">Nenhuma pendência.</div>;
   return (
     <div className="grid gap-3">
+      {respondidas > 0 && (
+        <div className="surface flex flex-wrap items-center gap-3 p-4">
+          <p className="min-w-0 flex-1 text-sm">{respondidas} pergunta(s) de medida respondida(s). Recalcule para os itens usarem as suas respostas.</p>
+          <Button className="rounded-xl" disabled={processando || recalculando} onClick={recalcular}>
+            {recalculando ? <Loader2 className="mr-2 size-4 animate-spin" /> : <RefreshCw className="mr-2 size-4" />} Recalcular com as respostas
+          </Button>
+        </div>
+      )}
       {pendencias.map((p) => (
         <div key={p.id} className={cn("surface min-w-0 p-4", p.resolvida && "opacity-60")}>
           <div className="flex items-start gap-2">
@@ -704,6 +727,7 @@ function Enviar({ analiseId, obraId, versaoId, vinculada, tarefas, elementos, pe
     .filter((m) => !m.elementos.every((id) => rejeitados.has(id)))
     .map((m) => ({ ...m, comprar_ate: compras.find((x) => x.nome === m.nome && x.unidade === m.unidade)?.comprar_ate ?? null }));
   const bloqueados = elementos.filter((e) => e.status_revisao === "pendente" && e.confianca < limite).length;
+  const semMedida = elementos.filter((e) => e.categoria !== "elemento" && e.quantidade == null && e.status_revisao !== "rejeitado").length;
   const graves = pendencias.filter((p) => p.severidade === "alta" && !p.resolvida).length;
   const assinatura = assinaturaPlano(crono, materiais);
   const { data: ultima, refetch } = useQuery({ queryKey: ["ia", "sinc", analiseId], queryFn: () => ultimaSincronizacao(analiseId) });
@@ -744,6 +768,7 @@ function Enviar({ analiseId, obraId, versaoId, vinculada, tarefas, elementos, pe
                 : "Cria as etapas, serviços e materiais na obra e mantém o planejamento atualizado automaticamente a cada nova versão ou revisão."}
             </p>
             {ultima && <p className="mt-1 text-xs text-success">Última atualização em {new Date(ultima.created_at).toLocaleString("pt-BR")}.</p>}
+            {semMedida > 0 && <p className="mt-1 text-xs text-muted-foreground">{semMedida} item(ns) ainda sem medida: serviços entram na obra como "a medir"; materiais sem quantidade ficam fora da previsão até a medida ser informada (aba Pendências).</p>}
             {bloqueados > 0 && <p className="mt-1 text-xs text-destructive">{bloqueados} item(ns) com confiança abaixo de {limite}% precisam de revisão{vinculada ? " para a obra ser atualizada" : " antes de vincular"}.</p>}
             {graves > 0 && <p className="mt-1 text-xs text-destructive">{graves} pendência(s) grave(s) precisam ser resolvidas na aba Pendências{vinculada ? " para a obra ser atualizada" : " antes de vincular"}.</p>}
             {!pronta && <p className="mt-1 text-xs text-muted-foreground">{vinculada ? "A obra será atualizada quando o processamento terminar." : "Disponível quando a versão mais recente terminar o processamento."}</p>}

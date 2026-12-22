@@ -3,6 +3,7 @@ import { agenteById, COORDENADORES, disciplinaNome, type AgenteId } from "./agen
 import { gerarObjeto, type Uso } from "./ai.server";
 import { parseAtributos } from "./atributos";
 import { agruparEmLotes, consolidarPaginaUnica } from "./consolidacao";
+import { agruparPerguntas, confiancaComplementada, textoRespostas } from "./complementacao";
 import { decidirDisciplina, NAO_CLASSIFICADO, unirAssuntos, type PerfilDocumento } from "./classificacao";
 import type { Db } from "./db.server";
 import { quantidadeComPerdaPrevista } from "./perdas";
@@ -643,6 +644,8 @@ async function compatibilizacao(ctx: Ctx) {
 
 // ---------- Decompositor construtivo (Fase 9) ----------
 const DEC_LOTE = 20;
+/** Lotes independentes executados juntos num passo (decompositor e complementador). */
+const LOTES_PARALELOS = 3;
 const decSchema = z.object({
   itens: z.array(z.object({
     origem_ref: z.string(),
@@ -665,9 +668,10 @@ async function decompositor(ctx: Ctx) {
   if (!els.length) return { ignorado: true, motivo: "Nenhum elemento para decompor." };
   const prog = await progresso(ctx, "decompositor");
   const feitos = new Set<string>(Array.isArray(prog["feitos"]) ? (prog["feitos"] as string[]) : []);
-  const lote = els.filter((e) => !feitos.has(e.id)).slice(0, DEC_LOTE);
   let gerados = Number(prog["gerados"] ?? 0);
-  if (lote.length) {
+  // Lotes independentes rodam juntos (mesmo gasto de tokens, ~3x mais rápido).
+  const lotes = agruparEmLotes(els.filter((e) => !feitos.has(e.id)).slice(0, DEC_LOTE * LOTES_PARALELOS), () => 1, DEC_LOTE);
+  await Promise.all(lotes.map(async (lote) => {
     const r = await gerarObjeto(
       decSchema,
       `Você é o DECOMPOSITOR CONSTRUTIVO de uma construtora brasileira. Para cada elemento recebido, liste os SERVIÇOS de execução e os MATERIAIS necessários, com a memória de cálculo.
@@ -696,7 +700,8 @@ ${REGRAS}`,
           categoria: it.categoria === "material" ? "material" : "servico", tipo: it.categoria === "material" ? "material" : "servico", subtipo: "",
           nome: it.nome, pavimento: o.pavimento, ambiente: o.ambiente, pavimento_ref: o.pavimento_ref, ambiente_ref: o.ambiente_ref, setor: o.setor,
           etapa: it.etapa || o.etapa, atributos: {}, quantidade: it.quantidade, unidade: it.unidade,
-          confianca: Math.max(0, o.confianca - (it.quantidade == null ? 30 : it.origem_info === "inferido" ? 15 : 5)),
+          // Confiança mede a identificação; falta de medida é tratada à parte ("sem medida") pelo complementador.
+          confianca: Math.max(0, o.confianca - (it.origem_info === "inferido" ? 15 : 5)),
           origem_info: ORIGENS.includes(it.origem_info) ? it.origem_info : "inferido", ref: `${o.ref}>${n}`, memoria_calculo: memoria,
         },
       };
@@ -712,17 +717,114 @@ ${REGRAS}`,
     }
     gerados += linhas.length;
     for (const e of lote) feitos.add(e.id);
-  }
+  }));
   const restantes = els.filter((e) => !feitos.has(e.id)).length;
   if (restantes > 0) return { continuar: true, feitos: [...feitos], gerados, restantes };
   return { feitos: [...feitos], gerados, elementos: els.length };
+}
+
+// ---------- Complementador (itens sem medida) ----------
+const COMP_LOTE = 25;
+const compSchema = z.object({
+  itens: z.array(z.object({
+    ref: z.string(),
+    quantidade: z.number().nullable(),
+    formula: z.string(),
+    medidas: z.string(),
+    usados: z.array(z.string()),
+    origem_info: z.string(),
+    falta: z.string(),
+  })),
+});
+
+async function complementador(ctx: Ctx) {
+  const els = await elementos(ctx);
+  const alvo = els.filter((e) => e.agente === "decompositor" && e.quantidade == null && !e.editado_manual);
+  const prog = await progresso(ctx, "complementador");
+  const feitos = new Set<string>(Array.isArray(prog["feitos"]) ? (prog["feitos"] as string[]) : []);
+  const faltas = (Array.isArray(prog["faltas"]) ? prog["faltas"] : []) as { pergunta: string; ref: string; nome: string }[];
+  let complementados = Number(prog["complementados"] ?? 0);
+  const lotes = agruparEmLotes(alvo.filter((e) => !feitos.has(e.id)).slice(0, COMP_LOTE * LOTES_PARALELOS), () => 1, COMP_LOTE);
+
+  if (lotes.length) {
+    const porId = new Map(els.map((e) => [e.id, e]));
+    const porRef = new Map(els.map((e) => [e.ref, e]));
+    const modelo = els.filter((e) => (COORDENADORES as string[]).includes(e.agente) && e.categoria === "elemento");
+    let ctxModelo = "";
+    for (const e of modelo) {
+      const l = `${e.ref} | ${e.nome} | ${e.pavimento_ref ?? e.pavimento} > ${e.ambiente_ref ?? e.ambiente} | ${e.quantidade ?? "-"} ${e.unidade} | ${atrTexto(e.atributos)}\n`;
+      if (ctxModelo.length + l.length > 60000) break;
+      ctxModelo += l;
+    }
+    // Respostas dadas pelo usuário a perguntas deste agente, em qualquer versão desta análise.
+    const { data: versoes } = await ctx.db.from("analise_versoes").select("id").eq("analise_id", ctx.analiseId);
+    const { data: resp } = await ctx.db.from("analise_pendencias").select("titulo, resposta").eq("agente", "complementador").in("versao_id", (versoes ?? []).map((v) => v.id)).not("resposta", "is", null);
+    const respostas = textoRespostas(resp ?? []);
+    const origemDe = (e: (typeof els)[number]) => {
+      const mem = e.memoria_calculo as MemoriaCalculo | null;
+      return (mem?.origem_ref && porRef.get(mem.origem_ref)) || undefined;
+    };
+    await Promise.all(lotes.map(async (lote) => {
+    const r = await gerarObjeto(
+      compSchema,
+      `Você é o COMPLEMENTADOR de quantitativos de uma construtora brasileira. Cada item abaixo ficou SEM QUANTIDADE porque o decompositor não achou a medida no elemento de origem. Procure a informação no MODELO DA OBRA (outras pranchas, detalhes, cortes, quadros, notas e elementos relacionados pelo código, ambiente ou pavimento) e nas RESPOSTAS DO USUÁRIO, e calcule.
+- Permitido: medidas e especificações que estão no modelo ou nas respostas; geometria (área, perímetro, volume) e fatores determinados pelas dimensões informadas (ex.: blocos por m² a partir do tamanho do bloco e da junta informados).
+- Proibido: adotar espessura, traço, material, dimensão, pé-direito ou consumo que não esteja informado. Nesse caso quantidade = null.
+- formula: a conta feita; medidas: os valores usados com a origem (ref do elemento ou "resposta do usuário"); usados: refs do modelo usadas.
+- origem_info: "usuario" se usou resposta do usuário, "extraido" se a quantidade estava escrita no modelo, "derivado" se calculou.
+- falta (só quando quantidade = null): UMA pergunta objetiva e genérica ao usuário sobre o dado que falta, reutilizável por outros itens (ex.: "Qual a espessura do contrapiso?", "Envie o detalhe da laje L1 com a armadura"). Itens que dependem do mesmo dado devem ter exatamente a mesma pergunta.
+${REGRAS}`,
+      `MODELO DA OBRA (ref | elemento | pavimento > ambiente | qtd | atributos):\n${ctxModelo || "(vazio)"}\n\nRESPOSTAS DO USUÁRIO:\n${respostas || "(nenhuma)"}\n\nITENS SEM QUANTIDADE (ref | item | unidade | etapa | elemento de origem | o que o decompositor disse que falta):\n${lote.map((e) => {
+        const o = origemDe(e);
+        const mem = e.memoria_calculo as MemoriaCalculo | null;
+        return `${e.ref} | ${e.nome} | ${e.unidade} | ${e.etapa} | ${o ? `${o.ref} ${o.nome} (${atrTexto(o.atributos)})` : "-"} | ${mem?.formula ?? ""}`;
+      }).join("\n")}`,
+      { uso: ctx.uso, esforco: "medium", maxTokens: 16000 },
+    );
+    const naLote = new Map(lote.map((e) => [e.ref, e]));
+    for (const it of r?.itens ?? []) {
+      const e = naLote.get(it.ref);
+      if (!e) continue;
+      if (it.quantidade != null && Number.isFinite(it.quantidade) && it.quantidade >= 0) {
+        const mem = (e.memoria_calculo ?? {}) as MemoriaCalculo;
+        const origemInfo = ["usuario", "extraido", "derivado"].includes(it.origem_info) ? it.origem_info : "derivado";
+        await ctx.db.from("modelo_elementos").update({
+          quantidade: it.quantidade,
+          origem_info: origemInfo,
+          confianca: confiancaComplementada(origemDe(e)?.confianca ?? e.confianca, origemInfo),
+          memoria_calculo: { ...mem, formula: it.formula, medidas: it.medidas },
+        }).eq("id", e.id);
+        const usados = it.usados.map((x) => porRef.get(x)?.id).filter((x): x is string => !!x && porId.has(x));
+        const fs = await fontesDe(ctx, usados);
+        const novas = usados.flatMap((u) => (fs.get(u) ?? []).slice(0, 2)).slice(0, 4).map((f) => ({ elemento_id: e.id, documento_id: f.documento_id, pagina: f.pagina, pagina_id: f.pagina_id, trecho: f.trecho }));
+        if (novas.length) await ctx.db.from("modelo_fontes").insert(novas);
+        complementados++;
+      } else if (it.falta.trim()) {
+        faltas.push({ pergunta: it.falta.trim().slice(0, 200), ref: e.ref, nome: e.nome });
+      }
+    }
+    for (const e of lote) feitos.add(e.id);
+    }));
+  }
+  const restantes = alvo.filter((e) => !feitos.has(e.id)).length;
+  if (restantes > 0) return { continuar: true, feitos: [...feitos], faltas, complementados, restantes };
+  const grupos = agruparPerguntas(faltas);
+  for (const g of grupos.slice(0, 40)) {
+    await pendencia(ctx, "complementador", {
+      tipo: "pergunta",
+      severidade: "media",
+      titulo: g.pergunta,
+      descricao: `Afeta ${g.itens.length} item(ns) sem medida:\n${g.itens.slice(0, 10).map((i) => `• ${i.ref} ${i.nome}`).join("\n")}${g.itens.length > 10 ? `\n… e mais ${g.itens.length - 10}.` : ""}\nResponda aqui e use "Recalcular com as respostas".`,
+    });
+  }
+  return { alvo: alvo.length, complementados, perguntas: grupos.length, sem_medida: alvo.length - complementados };
 }
 
 // ---------- Quantificador com memória de cálculo (Fase 9) ----------
 type Linha = { nome: string; unidade: string; etapa: string; quantidade: number; elementos: string[]; memoria: { ref: string; quantidade: number; formula: string }[] };
 async function quantitativos(ctx: Ctx) {
   const els = await elementos(ctx);
-  const naoIdentificados: { ref: string; nome: string; motivo: string }[] = [];
+  const naoIdentificados: { ref: string; nome: string; motivo: string; categoria: string; etapa: string; unidade: string }[] = [];
   const { unicos, duplicados } = separarDuplicados(els.map((e) => ({ ...e, quantidade: e.quantidade == null ? null : Number(e.quantidade), pavimento: e.pavimento_ref ?? e.pavimento ?? "", ambiente: e.ambiente_ref ?? e.ambiente ?? "" })));
   const ids = new Set(unicos.map((e) => e.id));
   if (duplicados.length) {
@@ -738,7 +840,7 @@ async function quantitativos(ctx: Ctx) {
     for (const e of els.filter((x) => x.categoria === cat && ids.has(x.id))) {
       const mem = e.memoria_calculo as MemoriaCalculo | null;
       if (e.quantidade == null) {
-        naoIdentificados.push({ ref: e.ref, nome: e.nome, motivo: mem?.formula || "Quantidade não informada no projeto" });
+        naoIdentificados.push({ ref: e.ref, nome: e.nome, motivo: mem?.formula || "Quantidade não informada no projeto", categoria: cat, etapa: e.etapa, unidade: e.unidade });
         continue;
       }
       const k = `${e.nome.toLowerCase().trim()}|${e.unidade}`;
@@ -755,9 +857,9 @@ async function quantitativos(ctx: Ctx) {
   if (naoIdentificados.length) {
     await pendencia(ctx, "quantitativos", {
       tipo: "pergunta",
-      severidade: naoIdentificados.length > 10 ? "alta" : "media",
-      titulo: `${naoIdentificados.length} quantidade(s) não identificada(s)`,
-      descricao: `Faltam medidas no projeto para calcular:\n${naoIdentificados.slice(0, 15).map((x) => `• ${x.ref} ${x.nome} — ${x.motivo}`).join("\n")}${naoIdentificados.length > 15 ? `\n… e mais ${naoIdentificados.length - 15}.` : ""}`,
+      severidade: "baixa",
+      titulo: `${naoIdentificados.length} item(ns) sem medida`,
+      descricao: `Seguem para a obra como "a medir". As perguntas do Complementador de medidas dizem o que falta; responda e recalcule.\n\n${naoIdentificados.slice(0, 15).map((x) => `• ${x.ref} ${x.nome} — ${x.motivo}`).join("\n")}${naoIdentificados.length > 15 ? `\n… e mais ${naoIdentificados.length - 15}.` : ""}`,
     });
   }
   return { materiais, servicos, nao_identificados: naoIdentificados.slice(0, 200), elementos: els.length };
@@ -838,7 +940,6 @@ async function auditor(ctx: Ctx) {
   for (const e of els) {
     let c = e.confianca;
     if (!fontes.has(e.id) && !e.memoria_calculo) c -= 20;
-    if (e.categoria !== "elemento" && e.quantidade == null) c -= 15;
     if (!e.unidade && e.quantidade != null) c -= 10;
     if (e.origem_info === "inferido") c -= 10;
     if (e.ambiente_ref === NAO_ID) c -= 5;
@@ -915,8 +1016,14 @@ const planoSchema = z.object({
 });
 export type Plano = z.infer<typeof planoSchema>;
 function linhasPlano(ctx: Ctx, els: { etapa: string; nome: string; quantidade: number | null; unidade: string }[]) {
-  const q = ctx.saidas["quantitativos"] as { servicos?: Linha[] } | undefined;
-  if (q?.servicos?.length) return q.servicos.slice(0, 300).map((s) => `${s.etapa || "?"} | ${s.nome} | ${s.quantidade} ${s.unidade}`);
+  const q = ctx.saidas["quantitativos"] as { servicos?: Linha[]; nao_identificados?: { nome: string; categoria: string; etapa: string; unidade: string }[] } | undefined;
+  if (q?.servicos?.length || q?.nao_identificados?.length) {
+    const medidos = (q.servicos ?? []).map((s) => `${s.etapa || "?"} | ${s.nome} | ${s.quantidade} ${s.unidade}`);
+    const vistos = new Set((q.servicos ?? []).map((s) => s.nome.toLowerCase().trim()));
+    const aMedir = (q.nao_identificados ?? []).filter((x) => x.categoria === "servico" && !vistos.has(x.nome.toLowerCase().trim()) && vistos.add(x.nome.toLowerCase().trim()))
+      .map((x) => `${x.etapa || "?"} | ${x.nome} | a medir ${x.unidade}`);
+    return [...medidos, ...aMedir].slice(0, 300);
+  }
   return els.slice(0, 300).map((e) => `${e.etapa || "?"} | ${e.nome} | ${e.quantidade ?? "-"} ${e.unidade}`);
 }
 async function planejamento(ctx: Ctx) {
@@ -924,7 +1031,7 @@ async function planejamento(ctx: Ctx) {
   if (!els.length) return { etapas: [] };
   const r = await gerarObjeto(
     planoSchema,
-    "Você é o agente de planejamento de obras. Organize os serviços em etapas na ordem lógica de execução de uma obra brasileira, considerando as disciplinas reais enviadas e RESPEITANDO as dependências obrigatórias informadas (o serviço 'antes' deve estar em etapa anterior ou antes na mesma etapa). Estime durações realistas em dias úteis a partir das quantidades (são estimativas). quantidade: texto curto com quantidade e unidade. No máximo 15 etapas e 12 serviços por etapa.",
+    "Você é o agente de planejamento de obras. Organize os serviços em etapas na ordem lógica de execução de uma obra brasileira, considerando as disciplinas reais enviadas e RESPEITANDO as dependências obrigatórias informadas (o serviço 'antes' deve estar em etapa anterior ou antes na mesma etapa). Estime durações realistas em dias úteis a partir das quantidades (são estimativas). quantidade: texto curto com quantidade e unidade (\"a medir\" quando a medida ainda não foi definida — inclua o serviço mesmo assim e estime a duração pelo porte). No máximo 15 etapas e 12 serviços por etapa.",
     `SERVIÇOS (etapa | nome | quantidade):\n${linhasPlano(ctx, els).join("\n")}\n\nDEPENDÊNCIAS OBRIGATÓRIAS:\n${((ctx.saidas["dependencias"] as { pares?: Dependencia[] } | undefined)?.pares ?? []).map((p) => `${p.antes} -> ${p.depois}`).join("\n") || "(nenhuma)"}`,
     { uso: ctx.uso },
   );
@@ -985,6 +1092,7 @@ export async function executarAgente(agente: AgenteId, ctx: Ctx): Promise<unknow
     case "consolidacao": return consolidacao(ctx);
     case "integrador": return integrador(ctx);
     case "decompositor": return decompositor(ctx);
+    case "complementador": return complementador(ctx);
     case "quantitativos": return quantitativos(ctx);
     case "dependencias": return dependencias(ctx);
     case "auditor_cobertura": return auditorCobertura(ctx);

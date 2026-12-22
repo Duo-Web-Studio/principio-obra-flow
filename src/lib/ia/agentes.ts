@@ -14,6 +14,7 @@ export type AgenteId =
   | "memoriais"
   | "integrador"
   | "decompositor"
+  | "complementador"
   | "quantitativos"
   | "compatibilizacao"
   | "dependencias"
@@ -54,7 +55,8 @@ export const AGENTES: AgenteDef[] = [
   { id: "integrador", nome: "Integrador da obra", descricao: "Une todas as disciplinas num modelo único por pavimento e ambiente.", dependsOn: COORDENADORES, incremental: true },
   { id: "compatibilizacao", nome: "Compatibilizador", descricao: "Cruza as disciplinas no modelo integrado e aponta conflitos com as fontes dos dois lados.", dependsOn: ["integrador"] },
   { id: "decompositor", nome: "Decompositor construtivo", descricao: "Transforma cada elemento em serviços e materiais com memória de cálculo.", dependsOn: ["integrador"], incremental: true },
-  { id: "quantitativos", nome: "Quantificador", descricao: "Consolida quantidades com memória de cálculo e marca medidas não identificadas.", dependsOn: ["decompositor"] },
+  { id: "complementador", nome: "Complementador de medidas", descricao: "Procura em todo o projeto a medida dos itens que ficaram sem quantidade e calcula; quando o dado não existe, faz uma pergunta objetiva e recalcula com a resposta.", dependsOn: ["decompositor"], incremental: true },
+  { id: "quantitativos", nome: "Quantificador", descricao: "Consolida quantidades com memória de cálculo e marca medidas não identificadas.", dependsOn: ["complementador"] },
   { id: "dependencias", nome: "Dependências", descricao: "Define a ordem obrigatória entre serviços (o que precisa vir antes).", dependsOn: ["quantitativos"] },
   { id: "auditor_cobertura", nome: "Auditor de cobertura", descricao: "Confere se todas as páginas e elementos chegaram ao modelo.", dependsOn: ["quantitativos", "compatibilizacao"] },
   { id: "auditor_tecnico", nome: "Auditor técnico", descricao: "Aponta quantidades fora do esperado para a obra e materiais incompatíveis.", dependsOn: ["quantitativos"] },
