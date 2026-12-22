@@ -20,7 +20,6 @@ import {
   type Documento, type Elemento, type Pagina, type Pendencia, type Tarefa,
 } from "@/lib/ia/ia-api";
 import { executarPasso, iniciarVersao, pausarAnalise, retentarPaginas } from "@/lib/ia/orquestrador.functions";
-import { tetoTokens } from "@/lib/ia/teto";
 import { assinaturaPlano, desvincularObra, sincronizarObra, ultimaSincronizacao } from "@/lib/ia/sincronizar-obra";
 import { fmtDate } from "@/lib/obras-api";
 import { cn } from "@/lib/utils";
@@ -102,7 +101,7 @@ function Page() {
 
       {ultima && ultimaPausada && (
         <div className="mb-4 rounded-xl border border-border bg-muted/50 px-4 py-3 text-sm">
-          Versão {ultima.numero} pausada (por você ou pelo limite de gasto da análise). Nenhuma etapa nova é executada e nenhum crédito é consumido. O que já foi feito está salvo; use "Retomar análise" para continuar de onde parou.
+          Versão {ultima.numero} pausada por você. Nenhuma etapa nova é executada e nenhum crédito é consumido. O que já foi feito está salvo; use "Retomar análise" para continuar de onde parou.
         </div>
       )}
       {ultima && ultimaProcessando && versao && versao.id !== ultima.id && (
@@ -190,7 +189,7 @@ function Resumo({ versao, vd, limite, paginas }: { versao: { numero: number; con
   const gasto = vd.tarefas.reduce((s, t) => s + (t.tokens ?? 0), 0) + paginas.reduce((s, p) => s + (p.tokens ?? 0), 0);
   const fmt = (n: number) => n >= 1000 ? `${Math.round(n / 1000)} mil` : String(n);
   const cards = [
-    { l: `Tokens gastos (limite ${fmt(tetoTokens(paginas.length))})`, v: fmt(gasto) },
+    { l: "Tokens gastos", v: fmt(gasto) },
     { l: "Páginas validadas", v: `${paginas.filter((p) => p.status === "validada").length}/${paginas.length}` },
     { l: "Agentes concluídos", v: `${feitas}/${vd.tarefas.length}` },
     { l: "Elementos", v: String(vd.elementos.filter((e) => e.categoria === "elemento").length) },
