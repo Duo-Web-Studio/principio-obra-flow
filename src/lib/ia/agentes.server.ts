@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { agenteById, COORDENADORES, disciplinaNome, type AgenteId } from "./agentes";
 import { gerarObjeto, type Uso } from "./ai.server";
+import { parseAtributos } from "./atributos";
 import { decidirDisciplina, NAO_CLASSIFICADO, unirAssuntos, type PerfilDocumento } from "./classificacao";
 import type { Db } from "./db.server";
 import { quantidadeComPerdaPrevista } from "./perdas";
@@ -385,14 +386,6 @@ const REDES: Partial<Record<AgenteId, string>> = {
   arquitetonico: "Entenda o projeto arquitetônico como UM projeto: ambientes com áreas, pavimentos, paredes, esquadrias, pisos, revestimentos, forros, cobertura. Plantas, cortes, fachadas e detalhes do mesmo ambiente formam um único item.",
 };
 
-const parseAtributos = (s: string) => {
-  const o: Record<string, string> = {};
-  for (const par of s.split(";")) {
-    const [k, ...v] = par.split(":");
-    if (k?.trim() && v.length) o[k.trim()] = v.join(":").trim();
-  }
-  return o;
-};
 const ORIGENS = ["extraido", "derivado", "inferido", "usuario"];
 
 async function coordenador(ctx: Ctx, agente: AgenteId) {
@@ -421,7 +414,8 @@ Você recebe a consolidação de TODOS os PDFs desta disciplina. Os PDFs são fr
 ${REDES[agente] ?? ""}
 Cada item precisa de ref única (use o código do projeto quando houver; senão crie um identificador curto). relacoes ligam refs (tipo: alimenta, pertence_a, conecta, localizado_em, depende_de, detalha). fontes: documento_id (o ID após "DOCUMENTO"), página e trecho curto. etapa: etapa de obra (Fundação, Estrutura, Alvenaria, Instalações hidráulicas, Instalações elétricas, Infraestrutura de dados, Revestimentos, Cobertura, Acabamentos). confianca 0–100.
 Pendências: transforme ausências importantes em perguntas objetivas (ex.: "Circuito C12 identificado, porém sua proteção não foi localizada"; "Detalhe H07 referenciado e não enviado"). tipo: pergunta ou inconsistencia; severidade: baixa, media ou alta.
-RESPOSTA COMPACTA (obrigatório): agrupe elementos iguais numa linha só com quantidade (ex.: "Viga 14x40 — 12 un" em vez de 12 itens; sapatas, pilares, pontos, janelas iguais idem). Liste até ~150 itens; trechos de fonte com no máximo 80 caracteres; atributos curtos.
+RESPOSTA COMPACTA (obrigatório): agrupe elementos iguais numa linha só com quantidade (ex.: "Viga 14x40 — 12 un" em vez de 12 itens; sapatas, pilares, pontos, janelas iguais idem). Liste até ~150 itens; trechos de fonte com no máximo 80 caracteres.
+atributos: SEMPRE no formato "chave: valor; chave: valor" e SEM perder o que a consolidação trouxe — material, dimensões/seção, espessura, especificação (fck, classe, acabamento), peitoril, folhas, normas. Ex.: "material: madeira maciça; largura: 0,90 m; altura: 2,10 m".
 ${REGRAS}`,
     texto,
     { uso: ctx.uso, esforco: "low", maxTokens: 16000 },
