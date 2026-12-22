@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { purchaseCategories, sectors } from "@/lib/compras-config";
+import { parseValorBR, purchaseCategories, sectors, valorParaCampo } from "@/lib/compras-config";
 import { useCompras } from "@/lib/compras-store";
 import { todayISO } from "@/lib/obras-api";
 import { SupplierField } from "./SupplierField";
@@ -48,7 +48,7 @@ export function NewInvoiceSheet({
       setSectorId(compra.sectorId);
       setCategoryId(compra.categoryId);
       setSupplierId(compra.supplierId);
-      setValue(String(compra.totalValue));
+      setValue(valorParaCampo(compra.totalValue));
       if (compra.invoiceNumber) setInvoiceNumber(compra.invoiceNumber);
     } else if (defaultProjectId) setProjectId(defaultProjectId);
   }, [open, compra, defaultProjectId]);
@@ -57,7 +57,7 @@ export function NewInvoiceSheet({
   }, [projectId, projects]);
 
   const submit = async () => {
-    const valor = Number(value.replace(/\./g, "").replace(",", "."));
+    const valor = parseValorBR(value);
     if (!invoiceNumber.trim() || !value.trim() || !Number.isFinite(valor) || valor < 0) {
       toast.error("Informe o número e o valor da nota fiscal.");
       return;

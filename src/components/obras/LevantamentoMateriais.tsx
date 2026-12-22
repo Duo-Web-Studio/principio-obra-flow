@@ -21,6 +21,7 @@ import {
 } from "@/lib/obras-api";
 import { avaliarFormula, quantidadeComPerda } from "@/lib/ia/formula";
 import { parseQuantidade } from "@/lib/ia/sincronizar-plano";
+import { parseValorBR } from "@/lib/compras-config";
 import { cn } from "@/lib/utils";
 
 const UNIDADES = ["un", "m", "m²", "m³", "kg", "sc", "l", "cx", "pç", "t", "vb"];
@@ -176,7 +177,7 @@ export function MaterialDialog({ obra, open, row, defaults, onClose }: { obra: O
   const servico = etapa?.servicos.find((s) => s.id === v.servicoId);
   const qServico = servico?.quantidade ? parseQuantidade(servico.quantidade) : null;
   const perda = Number(v.perda.replace(",", ".")) || 0;
-  const base = v.modo === "formula" ? avaliarFormula(v.formula) : Number(v.quantidade.replace(/\./g, "").replace(",", "."));
+  const base = v.modo === "formula" ? avaliarFormula(v.formula) : parseValorBR(v.quantidade);
   const quantidade = v.modo === "formula" ? quantidadeComPerda(base, perda) : Number.isFinite(base) ? base : null;
   const sugestaoCompra = servico?.inicio ?? etapa?.inicio ?? null;
 

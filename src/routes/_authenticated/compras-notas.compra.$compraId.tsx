@@ -121,7 +121,7 @@ function Page() {
                     {items.map((i) => (
                       <tr key={i.id}>
                         <td className="px-4 py-3">{i.description}</td>
-                        <td className="px-4 py-3 text-right tabular-nums">{i.quantity}</td>
+                        <td className="px-4 py-3 text-right tabular-nums">{i.quantity.toLocaleString("pt-BR")}</td>
                         <td className="px-4 py-3 text-muted-foreground">{i.unit}</td>
                         <td className="px-4 py-3 text-right tabular-nums">{formatBRL(i.unitPrice)}</td>
                         <td className="px-4 py-3 text-right font-semibold tabular-nums">{formatBRL(i.totalPrice)}</td>

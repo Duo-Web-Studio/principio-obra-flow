@@ -19,7 +19,7 @@ export const Route = createFileRoute("/_authenticated/materiais")({
 function Page() {
   return (
     <div>
-      <PageHeader title="Planejamento de materiais" description="Materiais previstos pela análise de projetos e pelo cronograma, comparados com o estoque do canteiro." />
+      <PageHeader title="Planejamento de materiais" description="Levantamento de materiais e quantitativos (manual ou pela análise de projetos), comparado com o estoque do canteiro." />
       <MateriaisPanel />
     </div>
   );

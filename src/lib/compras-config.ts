@@ -60,3 +60,18 @@ export const costCenterLabel = (id?: string) => {
   const cc = costCenters.find((c) => c.id === id);
   return cc ? `${cc.code} · ${cc.name}` : "—";
 };
+
+/**
+ * Lê valor digitado no padrão brasileiro: "1.250,50" → 1250.5; "1250,5" → 1250.5; "1250.5" → 1250.5 (ponto decimal
+ * só quando há 1–2 casas e nenhuma vírgula); "1.250" → 1250. Retorna NaN se não for número.
+ */
+export function parseValorBR(v: string): number {
+  const s = v.trim().replace(/\s|R\$/g, "");
+  if (!s) return NaN;
+  if (s.includes(",")) return Number(s.replace(/\./g, "").replace(",", "."));
+  if (/^\d+\.\d{1,2}$/.test(s)) return Number(s);
+  return Number(s.replace(/\./g, ""));
+}
+
+/** Valor para preencher um campo de digitação: 54256.7 → "54.256,70". */
+export const valorParaCampo = (v: number) => v.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });

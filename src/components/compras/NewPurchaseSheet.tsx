@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { costCenters, purchaseCategories, sectors } from "@/lib/compras-config";
+import { costCenters, parseValorBR, purchaseCategories, sectors } from "@/lib/compras-config";
 import { formatBRL } from "@/data/mock";
 import { useCompras } from "@/lib/compras-store";
 import { todayISO } from "@/lib/obras-api";
@@ -68,14 +68,14 @@ export function NewPurchaseSheet({
     if (initial.etapaId) setEtapaId(initial.etapaId);
     if (initial.description) setDescription(initial.description);
     if (initial.status) setStatus(initial.status);
-    if (initial.items?.length) setItems(initial.items.map((i) => ({ description: i.description, quantity: String(i.quantity), unit: i.unit || "un", unitPrice: "0" })));
+    if (initial.items?.length) setItems(initial.items.map((i) => ({ description: i.description, quantity: String(i.quantity).replace(".", ","), unit: i.unit || "un", unitPrice: "0" })));
   }, [open, defaultProjectId]);
   useEffect(() => {
     if (!projectId && projects[0]) setProjectId(projects[0].id);
   }, [projectId, projects]);
   const etapasDaObra = obras.find((o) => o.id === projectId)?.etapas ?? [];
 
-  const num = (v: string) => Number(v.replace(",", ".")) || 0;
+  const num = (v: string) => parseValorBR(v) || 0;
   const subtotal = items.reduce((s, i) => s + num(i.quantity) * num(i.unitPrice), 0);
   const total = subtotal - num(discount) + num(freight) + num(otherCosts);
 
