@@ -3,7 +3,7 @@ import { agenteById, COORDENADORES, disciplinaNome, type AgenteId } from "./agen
 import { gerarObjeto, type Uso } from "./ai.server";
 import { parseAtributos } from "./atributos";
 import { agruparEmLotes, consolidarPaginaUnica } from "./consolidacao";
-import { agruparPerguntas, confiancaComplementada, textoRespostas } from "./complementacao";
+import { agruparPerguntas, confiancaComplementada, contextoModelo, lotesPorPagina, textoRespostas } from "./complementacao";
 import { decidirDisciplina, NAO_CLASSIFICADO, unirAssuntos, type PerfilDocumento } from "./classificacao";
 import type { Db } from "./db.server";
 import { quantidadeComPerdaPrevista } from "./perdas";
@@ -32,7 +32,8 @@ const REGRAS = `REGRAS OBRIGATÓRIAS:
 - Nunca complete lacunas com soluções "comuns" de engenharia. Material não especificado = "não identificado"; altura não informada = não presumir.
 - origem_info: "extraido" quando lido explicitamente no projeto; "derivado" quando calculado a partir de dados lidos; "inferido" quando dedução sua (sempre marque).
 - Use unidades brasileiras (m, m², m³, kg, un, vb). Não invente quantidades: use null.
-- Use códigos do projeto (CAM-04, QD-01, C12, PS01, V3, P12, D-04) no campo ref sempre que existirem.`;
+- Use códigos do projeto (CAM-04, QD-01, C12, PS01, V3, P12, D-04) no campo ref sempre que existirem.
+- Em quadros e resumos de aço, "kgf" indica a massa em kg: use o valor em kg.`;
 
 async function docs(ctx: Ctx): Promise<Doc[]> {
   const { data, error } = await ctx.db
@@ -701,7 +702,7 @@ ${REGRAS}`,
           nome: it.nome, pavimento: o.pavimento, ambiente: o.ambiente, pavimento_ref: o.pavimento_ref, ambiente_ref: o.ambiente_ref, setor: o.setor,
           etapa: it.etapa || o.etapa, atributos: {}, quantidade: it.quantidade, unidade: it.unidade,
           // Confiança mede a identificação; falta de medida é tratada à parte ("sem medida") pelo complementador.
-          confianca: Math.max(0, o.confianca - (it.origem_info === "inferido" ? 15 : 5)),
+          confianca: Math.max(0, o.confianca - (it.origem_info === "inferido" && it.quantidade != null ? 15 : 5)),
           origem_info: ORIGENS.includes(it.origem_info) ? it.origem_info : "inferido", ref: `${o.ref}>${n}`, memoria_calculo: memoria,
         },
       };
@@ -744,18 +745,17 @@ async function complementador(ctx: Ctx) {
   const feitos = new Set<string>(Array.isArray(prog["feitos"]) ? (prog["feitos"] as string[]) : []);
   const faltas = (Array.isArray(prog["faltas"]) ? prog["faltas"] : []) as { pergunta: string; ref: string; nome: string }[];
   let complementados = Number(prog["complementados"] ?? 0);
-  const lotes = agruparEmLotes(alvo.filter((e) => !feitos.has(e.id)).slice(0, COMP_LOTE * LOTES_PARALELOS), () => 1, COMP_LOTE);
+  const pendentes = alvo.filter((e) => !feitos.has(e.id));
 
-  if (lotes.length) {
+  if (pendentes.length) {
     const porId = new Map(els.map((e) => [e.id, e]));
     const porRef = new Map(els.map((e) => [e.ref, e]));
     const modelo = els.filter((e) => (COORDENADORES as string[]).includes(e.agente) && e.categoria === "elemento");
-    let ctxModelo = "";
-    for (const e of modelo) {
-      const l = `${e.ref} | ${e.nome} | ${e.pavimento_ref ?? e.pavimento} > ${e.ambiente_ref ?? e.ambiente} | ${e.quantidade ?? "-"} ${e.unidade} | ${atrTexto(e.atributos)}\n`;
-      if (ctxModelo.length + l.length > 60000) break;
-      ctxModelo += l;
-    }
+    // Prancha de cada item (fonte copiada do elemento de origem) e de cada elemento do modelo.
+    const fontes = await fontesDe(ctx, [...pendentes.map((e) => e.id), ...modelo.map((e) => e.id)]);
+    const paginaDe = (id: string) => (fontes.get(id) ?? []).find((f) => f.pagina_id)?.pagina_id ?? null;
+    const paginasDe = (id: string) => new Set((fontes.get(id) ?? []).map((f) => f.pagina_id).filter(Boolean));
+    const lotes = lotesPorPagina(pendentes, (e) => paginaDe(e.id), COMP_LOTE, LOTES_PARALELOS);
     // Respostas dadas pelo usuário a perguntas deste agente, em qualquer versão desta análise.
     const { data: versoes } = await ctx.db.from("analise_versoes").select("id").eq("analise_id", ctx.analiseId);
     const { data: resp } = await ctx.db.from("analise_pendencias").select("titulo, resposta").eq("agente", "complementador").in("versao_id", (versoes ?? []).map((v) => v.id)).not("resposta", "is", null);
@@ -764,46 +764,51 @@ async function complementador(ctx: Ctx) {
       const mem = e.memoria_calculo as MemoriaCalculo | null;
       return (mem?.origem_ref && porRef.get(mem.origem_ref)) || undefined;
     };
-    await Promise.all(lotes.map(async (lote) => {
-    const r = await gerarObjeto(
-      compSchema,
-      `Você é o COMPLEMENTADOR de quantitativos de uma construtora brasileira. Cada item abaixo ficou SEM QUANTIDADE porque o decompositor não achou a medida no elemento de origem. Procure a informação no MODELO DA OBRA (outras pranchas, detalhes, cortes, quadros, notas e elementos relacionados pelo código, ambiente ou pavimento) e nas RESPOSTAS DO USUÁRIO, e calcule.
-- Permitido: medidas e especificações que estão no modelo ou nas respostas; geometria (área, perímetro, volume) e fatores determinados pelas dimensões informadas (ex.: blocos por m² a partir do tamanho do bloco e da junta informados).
-- Proibido: adotar espessura, traço, material, dimensão, pé-direito ou consumo que não esteja informado. Nesse caso quantidade = null.
-- formula: a conta feita; medidas: os valores usados com a origem (ref do elemento ou "resposta do usuário"); usados: refs do modelo usadas.
-- origem_info: "usuario" se usou resposta do usuário, "extraido" se a quantidade estava escrita no modelo, "derivado" se calculou.
-- falta (só quando quantidade = null): UMA pergunta objetiva e genérica ao usuário sobre o dado que falta, reutilizável por outros itens (ex.: "Qual a espessura do contrapiso?", "Envie o detalhe da laje L1 com a armadura"). Itens que dependem do mesmo dado devem ter exatamente a mesma pergunta.
+    const linhaModelo = (e: (typeof els)[number]) => `${e.ref} | ${e.nome} | ${e.pavimento_ref ?? e.pavimento} > ${e.ambiente_ref ?? e.ambiente} | ${e.quantidade ?? "-"} ${e.unidade} | ${atrTexto(e.atributos)}`;
+
+    await Promise.all(lotes.map(async ({ pagina, itens: lote }) => {
+      const { data: pg } = pagina ? await ctx.db.from("analise_paginas").select("numero, texto, imagem_path, documento_id").eq("id", pagina).maybeSingle() : { data: null };
+      const ctxModelo = contextoModelo(modelo, linhaModelo, (e) => !!pagina && paginasDe(e.id).has(pagina), 30000);
+      const r = await gerarObjeto(
+        compSchema,
+        `Você é o COMPLEMENTADOR de quantitativos de uma construtora brasileira. Cada item abaixo ficou SEM QUANTIDADE porque o decompositor não achou a medida no elemento de origem. Você recebe a IMAGEM DA PRANCHA de onde esses itens vieram (quando houver) e o texto dela: leia cortes, detalhes, quadros, tabelas e cotas diretamente na imagem. Procure também no MODELO DA OBRA (outras pranchas, notas e elementos relacionados pelo código, ambiente ou pavimento) e nas RESPOSTAS DO USUÁRIO, e calcule.
+- Permitido: medidas e especificações que estão na prancha, no modelo ou nas respostas; geometria (área, perímetro, volume) a partir das cotas lidas; fatores determinados pelas dimensões informadas (ex.: blocos por m² a partir do tamanho do bloco e da junta informados); totais escritos em quadros e tabelas.
+- Convenções de projeto brasileiro: em quadros/resumos de aço, "kgf" é a massa em kg (use o valor em kg); cotas de detalhe sem unidade estão em cm.
+- Proibido: adotar espessura, traço, material, dimensão, pé-direito, profundidade ou consumo que não esteja informado. Nesse caso quantidade = null.
+- formula: a conta feita; medidas: os valores usados com a origem (ref do elemento, "prancha" ou "resposta do usuário"); usados: refs do modelo usadas.
+- origem_info: "usuario" se usou resposta do usuário, "extraido" se a quantidade estava escrita no projeto, "derivado" se calculou.
+- falta (só quando quantidade = null): UMA pergunta objetiva e genérica ao usuário sobre o dado que falta, reutilizável por outros itens (ex.: "Qual a profundidade de escavação das sapatas?", "Qual a espessura do contrapiso?"). Itens que dependem do mesmo dado devem ter exatamente a mesma pergunta.
 ${REGRAS}`,
-      `MODELO DA OBRA (ref | elemento | pavimento > ambiente | qtd | atributos):\n${ctxModelo || "(vazio)"}\n\nRESPOSTAS DO USUÁRIO:\n${respostas || "(nenhuma)"}\n\nITENS SEM QUANTIDADE (ref | item | unidade | etapa | elemento de origem | o que o decompositor disse que falta):\n${lote.map((e) => {
-        const o = origemDe(e);
-        const mem = e.memoria_calculo as MemoriaCalculo | null;
-        return `${e.ref} | ${e.nome} | ${e.unidade} | ${e.etapa} | ${o ? `${o.ref} ${o.nome} (${atrTexto(o.atributos)})` : "-"} | ${mem?.formula ?? ""}`;
-      }).join("\n")}`,
-      { uso: ctx.uso, esforco: "medium", maxTokens: 16000 },
-    );
-    const naLote = new Map(lote.map((e) => [e.ref, e]));
-    for (const it of r?.itens ?? []) {
-      const e = naLote.get(it.ref);
-      if (!e) continue;
-      if (it.quantidade != null && Number.isFinite(it.quantidade) && it.quantidade >= 0) {
-        const mem = (e.memoria_calculo ?? {}) as MemoriaCalculo;
-        const origemInfo = ["usuario", "extraido", "derivado"].includes(it.origem_info) ? it.origem_info : "derivado";
-        await ctx.db.from("modelo_elementos").update({
-          quantidade: it.quantidade,
-          origem_info: origemInfo,
-          confianca: confiancaComplementada(origemDe(e)?.confianca ?? e.confianca, origemInfo),
-          memoria_calculo: { ...mem, formula: it.formula, medidas: it.medidas },
-        }).eq("id", e.id);
-        const usados = it.usados.map((x) => porRef.get(x)?.id).filter((x): x is string => !!x && porId.has(x));
-        const fs = await fontesDe(ctx, usados);
-        const novas = usados.flatMap((u) => (fs.get(u) ?? []).slice(0, 2)).slice(0, 4).map((f) => ({ elemento_id: e.id, documento_id: f.documento_id, pagina: f.pagina, pagina_id: f.pagina_id, trecho: f.trecho }));
-        if (novas.length) await ctx.db.from("modelo_fontes").insert(novas);
-        complementados++;
-      } else if (it.falta.trim()) {
-        faltas.push({ pergunta: it.falta.trim().slice(0, 200), ref: e.ref, nome: e.nome });
+        `${pg ? `PRANCHA DE ORIGEM (página ${pg.numero}) — TEXTO EXTRAÍDO:\n${(pg.texto ?? "").slice(0, 8000) || "(sem texto — leia pela imagem)"}\n\n` : ""}MODELO DA OBRA (ref | elemento | pavimento > ambiente | qtd | atributos; primeiro os da mesma prancha):\n${ctxModelo || "(vazio)"}\n\nRESPOSTAS DO USUÁRIO:\n${respostas || "(nenhuma)"}\n\nITENS SEM QUANTIDADE (ref | item | unidade | etapa | elemento de origem | o que o decompositor disse que falta):\n${lote.map((e) => {
+          const o = origemDe(e);
+          const mem = e.memoria_calculo as MemoriaCalculo | null;
+          return `${e.ref} | ${e.nome} | ${e.unidade} | ${e.etapa} | ${o ? `${o.ref} ${o.nome} (${atrTexto(o.atributos)})` : "-"} | ${mem?.formula ?? ""}`;
+        }).join("\n")}`,
+        { uso: ctx.uso, esforco: "medium", maxTokens: 16000, imagemUrl: await urlImagem(ctx, pg?.imagem_path ?? null) },
+      );
+      const naLote = new Map(lote.map((e) => [e.ref, e]));
+      for (const it of r?.itens ?? []) {
+        const e = naLote.get(it.ref);
+        if (!e) continue;
+        if (it.quantidade != null && Number.isFinite(it.quantidade) && it.quantidade >= 0) {
+          const mem = (e.memoria_calculo ?? {}) as MemoriaCalculo;
+          const origemInfo = ["usuario", "extraido", "derivado"].includes(it.origem_info) ? it.origem_info : "derivado";
+          await ctx.db.from("modelo_elementos").update({
+            quantidade: it.quantidade,
+            origem_info: origemInfo,
+            confianca: confiancaComplementada(origemDe(e)?.confianca ?? e.confianca, origemInfo),
+            memoria_calculo: { ...mem, formula: it.formula, medidas: it.medidas },
+          }).eq("id", e.id);
+          const usados = it.usados.map((x) => porRef.get(x)?.id).filter((x): x is string => !!x && porId.has(x));
+          const fs = await fontesDe(ctx, usados);
+          const novas = usados.flatMap((u) => (fs.get(u) ?? []).slice(0, 2)).slice(0, 4).map((f) => ({ elemento_id: e.id, documento_id: f.documento_id, pagina: f.pagina, pagina_id: f.pagina_id, trecho: f.trecho }));
+          if (novas.length) await ctx.db.from("modelo_fontes").insert(novas);
+          complementados++;
+        } else if (it.falta.trim()) {
+          faltas.push({ pergunta: it.falta.trim().slice(0, 200), ref: e.ref, nome: e.nome });
+        }
       }
-    }
-    for (const e of lote) feitos.add(e.id);
+      for (const e of lote) feitos.add(e.id);
     }));
   }
   const restantes = alvo.filter((e) => !feitos.has(e.id)).length;
@@ -941,7 +946,8 @@ async function auditor(ctx: Ctx) {
     let c = e.confianca;
     if (!fontes.has(e.id) && !e.memoria_calculo) c -= 20;
     if (!e.unidade && e.quantidade != null) c -= 10;
-    if (e.origem_info === "inferido") c -= 10;
+    // Itens do decompositor já descontam a inferência na origem; sem medida não é baixa confiança.
+    if (e.origem_info === "inferido" && e.agente !== "decompositor") c -= 10;
     if (e.ambiente_ref === NAO_ID) c -= 5;
     c = Math.max(0, c);
     if (c !== e.confianca) {

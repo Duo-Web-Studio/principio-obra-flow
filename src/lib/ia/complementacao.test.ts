@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { agruparPerguntas, confiancaComplementada, textoRespostas } from "./complementacao";
+import { agruparPerguntas, confiancaComplementada, contextoModelo, lotesPorPagina, textoRespostas } from "./complementacao";
 
 describe("agruparPerguntas", () => {
   it("junta a mesma pergunta escrita de formas parecidas e ordena pelo número de itens", () => {
@@ -32,5 +32,41 @@ describe("textoRespostas", () => {
       { titulo: "Espessura do contrapiso?", resposta: "Marcada como resolvida" },
       { titulo: "Detalhe D-04?", resposta: null },
     ])).toBe("- Qual o pé-direito? → 2,80 m");
+  });
+});
+
+describe("lotesPorPagina", () => {
+  const itens = [
+    { id: "a", p: "p1" },
+    { id: "b", p: "p2" },
+    { id: "c", p: "p1" },
+    { id: "d", p: null },
+    { id: "e", p: "p1" },
+  ];
+  it("junta itens da mesma prancha e respeita o tamanho do lote", () => {
+    const l = lotesPorPagina(itens, (i) => i.p, 2, 10);
+    expect(l.map((x) => [x.pagina, x.itens.map((i) => i.id).join("")])).toEqual([
+      ["p1", "ac"],
+      ["p1", "e"],
+      ["p2", "b"],
+      [null, "d"],
+    ]);
+  });
+  it("limita o número de lotes por passo", () => {
+    expect(lotesPorPagina(itens, (i) => i.p, 2, 2)).toHaveLength(2);
+  });
+});
+
+describe("contextoModelo", () => {
+  const els = [
+    { ref: "A", pg: false },
+    { ref: "B", pg: true },
+    { ref: "C", pg: false },
+  ];
+  it("põe primeiro os elementos da mesma prancha", () => {
+    expect(contextoModelo(els, (e) => e.ref, (e) => e.pg, 100)).toBe("B\nA\nC\n");
+  });
+  it("corta no limite e avisa quantos ficaram de fora", () => {
+    expect(contextoModelo(els, (e) => e.ref, (e) => e.pg, 4)).toBe("B\nA\n(… 1 elemento(s) omitido(s) por tamanho)\n");
   });
 });
