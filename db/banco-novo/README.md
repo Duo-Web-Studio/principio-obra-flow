@@ -36,6 +36,10 @@ Roda numa transação com trava (recusa banco sem a 0001 e segunda aplicação) 
 Aplique **uma vez**, depois do arquivo único (independe da 0003). Acrescenta a `obra_materiais_previstos` as colunas `servico_id`, `memoria_calculo`, `perda` e `editado_manual`, para o levantamento de materiais e quantitativos ser feito à mão, além da Análise IA.
 Linhas manuais têm `origem_analise_id` nulo e nunca são apagadas pela sincronização da análise; uma linha da IA ajustada à mão vira manual (mantém `origem_ref`) e a sincronização não a recria por cima. Escrita continua só para admin.
 
+## 1.3 Consumo de materiais por serviço (`0005_consumo_servico.sql`)
+
+Aplique **uma vez**, depois do arquivo único. `estoque_movimentos` ganha `servico_id` e o tipo `descarte` (além de `entrada`/`saida`): cada uso de material num serviço é uma saída ligada ao serviço, e a perda é um descarte, que sai do estoque sem atender a necessidade.
+
 ## 2. Configuração do Supabase Auth
 
 - **Authentication → Sign In / Providers → desligar "Allow new users to sign up".** O app não tem cadastro público: as contas são criadas pelo admin em Configurações → Usuários (`src/lib/equipe.functions.ts`, com a service role).

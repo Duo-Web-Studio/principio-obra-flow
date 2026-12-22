@@ -10,7 +10,7 @@ import { Reveal } from "@/components/shared/Reveal";
 import { ObraSelect, pickObra } from "@/components/obras/ObraSelect";
 import { formatBRL } from "@/data/mock";
 import { fmtDate, materiaisObraQuery, movimentosObraQuery, obrasQuery, todayISO, type ObraView } from "@/lib/obras-api";
-import { planejarMateriais, type LinhaMaterial } from "@/lib/estoque";
+import { planejarMateriais, resumoConsumo, type LinhaMaterial } from "@/lib/estoque";
 import { useCompras } from "@/lib/compras-store";
 import type { Purchase, PurchaseItem } from "@/types/compras";
 
@@ -32,7 +32,10 @@ interface Relatorio { id: string; titulo: string; descricao: string; resumo: [st
 const num = (n: number) => n.toLocaleString("pt-BR", { maximumFractionDigits: 2 });
 const pct = (n: number) => `${n > 0 ? "+" : ""}${n}%`;
 
-function montarRelatorios(obra: ObraView, materiais: LinhaMaterial[], compras: Purchase[], itensDe: (id: string) => PurchaseItem[], fornecedor: (id: string) => string): Relatorio[] {
+type Mov = { material: string; unidade: string; tipo: string; quantidade: number; servico_id: string | null };
+type Prev = { material: string; unidade: string; quantidade: number; servico_id: string | null };
+
+function montarRelatorios(obra: ObraView, materiais: LinhaMaterial[], compras: Purchase[], itensDe: (id: string) => PurchaseItem[], fornecedor: (id: string) => string, movimentos: Mov[], previstos: Prev[]): Relatorio[] {
   const desvio = obra.progresso - obra.previsto;
   const ativas = compras.filter((c) => c.status !== "Cancelada");
   const soma = (cs: Purchase[]) => cs.reduce((s, c) => s + c.totalValue, 0);
@@ -45,7 +48,33 @@ function montarRelatorios(obra: ObraView, materiais: LinhaMaterial[], compras: P
   const statusLista = ["Solicitada", "Aprovada", "Comprada", "Aguardando entrega", "Entregue", "Pago", "Cancelada"];
   const consumo = materiais.filter((m) => m.previsto > 0);
 
+  // Consumo: obra inteira por material e cada serviço com uso registrado.
+  const consumoObra = resumoConsumo(previstos, movimentos).filter((l) => l.total > 0 || l.previsto > 0);
+  const gasto = consumoObra.filter((l) => l.total > 0);
+  const maiorPerda = [...gasto].sort((a, b) => b.perdaPct - a.perdaPct)[0];
+  const servicos = obra.etapas.flatMap((e) => e.servicos.map((sv) => ({ ...sv, etapa: e.nome })));
+  const porServico = servicos.flatMap((sv) =>
+    resumoConsumo(previstos.filter((p) => p.servico_id === sv.id), movimentos.filter((m) => m.servico_id === sv.id))
+      .filter((l) => l.total > 0)
+      .map((l) => [`${sv.etapa} · ${sv.nome}`, l.material, l.previsto ? `${num(l.previsto)} ${l.unidade}` : "—", `${num(l.utilizado)} ${l.unidade}`, `${num(l.descartado)} ${l.unidade}`, `${num(l.perdaPct)}%`]),
+  );
+
   return [
+    {
+      id: "consumo",
+      titulo: "Relatório de consumo de materiais",
+      descricao: "O que foi utilizado e descartado, por material e por serviço, comparado ao previsto.",
+      resumo: [["Materiais gastos", String(gasto.length)], ["Com descarte", String(gasto.filter((l) => l.descartado > 0).length)], ["Maior perda", maiorPerda && maiorPerda.perdaPct > 0 ? `${maiorPerda.material} ${num(maiorPerda.perdaPct)}%` : "—"]],
+      tabelas: [
+        {
+          titulo: "Por material (obra inteira)",
+          colunas: ["Material", "Previsto", "Utilizado", "Descartado", "Total gasto", "Perda", "Previsto − utilizado"],
+          linhas: consumoObra.map((l) => [l.material, l.previsto ? `${num(l.previsto)} ${l.unidade}` : "—", `${num(l.utilizado)} ${l.unidade}`, `${num(l.descartado)} ${l.unidade}`, `${num(l.total)} ${l.unidade}`, l.total ? `${num(l.perdaPct)}%` : "—", l.previsto ? `${num(l.saldoPrevisto)} ${l.unidade}` : "—"]),
+          vazio: "Nenhum consumo registrado. Registre o uso de materiais na página de cada serviço.",
+        },
+        { titulo: "Por serviço", colunas: ["Serviço", "Material", "Previsto", "Utilizado", "Descartado", "Perda"], linhas: porServico, vazio: "Nenhum uso de material registrado em serviços." },
+      ],
+    },
     {
       id: "andamento",
       titulo: "Relatório de andamento da obra",
@@ -83,7 +112,7 @@ function montarRelatorios(obra: ObraView, materiais: LinhaMaterial[], compras: P
       resumo: [["Previsto", `${obra.previsto}%`], ["Realizado", `${obra.progresso}%`], ["Desvio", pct(desvio)]],
       tabelas: [
         { titulo: "Avanço por etapa", colunas: ["Etapa", "Previsto", "Realizado", "Desvio"], linhas: obra.etapas.map((e) => [e.nome, `${e.previsto}%`, `${e.progresso}%`, pct(e.progresso - e.previsto)]), vazio: "Nenhuma etapa cadastrada." },
-        { titulo: "Consumo de materiais", colunas: ["Material", "Previsto", "Consumido", "Diferença"], linhas: consumo.map((m) => [m.material, `${num(m.previsto)} ${m.unidade}`, `${num(m.consumido)} ${m.unidade}`, `${num(Math.round((m.consumido - m.previsto) * 100) / 100)} ${m.unidade}`]), vazio: "Nenhum material previsto." },
+        { titulo: "Consumo de materiais", colunas: ["Material", "Previsto", "Utilizado", "Descartado", "Diferença"], linhas: consumo.map((m) => [m.material, `${num(m.previsto)} ${m.unidade}`, `${num(m.consumido)} ${m.unidade}`, `${num(m.descartado)} ${m.unidade}`, `${num(Math.round((m.consumido - m.previsto) * 100) / 100)} ${m.unidade}`]), vazio: "Nenhum material previsto." },
       ],
     },
     {
@@ -145,7 +174,7 @@ function Page() {
   const [openId, setOpenId] = useState<string | null>(null);
 
   const relatorios = useMemo(
-    () => (obra ? montarRelatorios(obra, planejarMateriais(previstos, movimentos, todayISO()), purchases.filter((p) => p.projectId === obra.id), itemsOf, supplierName) : []),
+    () => (obra ? montarRelatorios(obra, planejarMateriais(previstos, movimentos, todayISO()), purchases.filter((p) => p.projectId === obra.id), itemsOf, supplierName, movimentos, previstos) : []),
     [obra, previstos, movimentos, purchases, itemsOf, supplierName],
   );
   const open = relatorios.find((r) => r.id === openId) ?? null;

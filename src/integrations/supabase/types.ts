@@ -710,6 +710,7 @@ export type Database = {
           obra_id: string
           observacao: string
           quantidade: number
+          servico_id: string | null
           tipo: string
           unidade: string
         }
@@ -721,6 +722,7 @@ export type Database = {
           obra_id: string
           observacao?: string
           quantidade: number
+          servico_id?: string | null
           tipo: string
           unidade?: string
         }
@@ -732,6 +734,7 @@ export type Database = {
           obra_id?: string
           observacao?: string
           quantidade?: number
+          servico_id?: string | null
           tipo?: string
           unidade?: string
         }

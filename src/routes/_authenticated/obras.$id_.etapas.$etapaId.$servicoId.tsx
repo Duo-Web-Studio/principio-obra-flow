@@ -10,6 +10,7 @@ import { Reveal } from "@/components/shared/Reveal";
 import { PurchaseStatusBadge } from "@/components/compras/PurchaseStatusBadge";
 import { NewPurchaseSheet } from "@/components/compras/NewPurchaseSheet";
 import { MaterialDialog } from "@/components/obras/LevantamentoMateriais";
+import { ConsumoServico } from "@/components/obras/ConsumoServico";
 import { useSession } from "./route";
 import { formatBRL } from "@/data/mock";
 import { fmtDate, materiaisObraQuery, movimentosObraQuery, obrasQuery, todayISO } from "@/lib/obras-api";
@@ -18,8 +19,8 @@ import { useCompras } from "@/lib/compras-store";
 import { cn } from "@/lib/utils";
 import type { PurchaseStatus } from "@/types/compras";
 
-type Tab = "resumo" | "materiais" | "execucao";
-const TABS: Tab[] = ["resumo", "materiais", "execucao"];
+type Tab = "resumo" | "materiais" | "consumo" | "execucao";
+const TABS: Tab[] = ["resumo", "materiais", "consumo", "execucao"];
 
 export const Route = createFileRoute("/_authenticated/obras/$id_/etapas/$etapaId/$servicoId")({
   validateSearch: (search: Record<string, unknown>): { tab?: Tab } => {
@@ -123,9 +124,10 @@ function Page() {
       </div>
 
       <Tabs value={activeTab} onValueChange={(v) => navigate({ to: ".", params: { id, etapaId, servicoId }, search: { tab: v as Tab }, replace: true })}>
-        <TabsList className="h-11 rounded-xl bg-card p-1">
+        <TabsList className="h-11 max-w-full overflow-x-auto rounded-xl bg-card p-1">
           <TabsTrigger value="resumo" className="rounded-lg px-4 data-[state=active]:bg-graphite data-[state=active]:text-primary-foreground">Resumo</TabsTrigger>
           <TabsTrigger value="materiais" className="rounded-lg px-4 data-[state=active]:bg-graphite data-[state=active]:text-primary-foreground">Materiais</TabsTrigger>
+          <TabsTrigger value="consumo" className="rounded-lg px-4 data-[state=active]:bg-graphite data-[state=active]:text-primary-foreground">Materiais utilizados</TabsTrigger>
           <TabsTrigger value="execucao" className="rounded-lg px-4 data-[state=active]:bg-graphite data-[state=active]:text-primary-foreground">Execução</TabsTrigger>
         </TabsList>
 
@@ -232,6 +234,10 @@ function Page() {
               </div>
             </div>
           </div>
+        </TabsContent>
+
+        <TabsContent value="consumo" className="mt-4">
+          <ConsumoServico obra={obra} etapa={etapa} servico={servico} canEdit={isAdmin} />
         </TabsContent>
 
         <TabsContent value="execucao" className="mt-4">

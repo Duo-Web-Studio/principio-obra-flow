@@ -1,4 +1,5 @@
-// Planejamento de materiais: previsto (da análise/cronograma) x estoque (entradas - saídas).
+// Planejamento de materiais: previsto (levantamento manual ou análise) x estoque (entradas − saídas − descartes).
+// Saída = material utilizado; descarte = perda/quebra: sai do estoque mas não atende a necessidade.
 export type Previsto = { material: string; unidade: string; quantidade: number; etapa: string; comprar_ate: string | null };
 export type Movimento = { material: string; unidade: string; tipo: string; quantidade: number };
 export type LinhaMaterial = {
@@ -8,6 +9,8 @@ export type LinhaMaterial = {
   previsto: number;
   estoque: number;
   consumido: number;
+  /** Perda registrada (tipo 'descarte'). */
+  descartado: number;
   comprar: number;
   etapas: string[];
   comprarAte: string | null;
@@ -26,7 +29,7 @@ export function planejarMateriais(previstos: Previsto[], movimentos: Movimento[]
     const k = chaveMaterial(material, unidade);
     let l = mapa.get(k);
     if (!l) {
-      l = { chave: k, material: material.trim(), unidade: unidade.trim(), previsto: 0, estoque: 0, consumido: 0, comprar: 0, etapas: [], comprarAte: null, diasParaNecessidade: null, status: "Atendido" };
+      l = { chave: k, material: material.trim(), unidade: unidade.trim(), previsto: 0, estoque: 0, consumido: 0, descartado: 0, comprar: 0, etapas: [], comprarAte: null, diasParaNecessidade: null, status: "Atendido" };
       mapa.set(k, l);
     }
     return l;
@@ -41,12 +44,14 @@ export function planejarMateriais(previstos: Previsto[], movimentos: Movimento[]
     const l = pegar(m.material, m.unidade);
     const q = Number(m.quantidade) || 0;
     if (m.tipo === "entrada") l.estoque += q;
+    else if (m.tipo === "descarte") { l.estoque -= q; l.descartado += q; }
     else { l.estoque -= q; l.consumido += q; }
   }
   for (const l of mapa.values()) {
     l.previsto = arred(l.previsto);
     l.estoque = arred(l.estoque);
     l.consumido = arred(l.consumido);
+    l.descartado = arred(l.descartado);
     l.comprar = arred(Math.max(0, l.previsto - l.consumido - Math.max(0, l.estoque)));
     l.diasParaNecessidade = l.comprarAte ? diasEntre(hoje, l.comprarAte) : null;
     l.status = l.comprar <= 0 ? "Atendido" : l.diasParaNecessidade !== null && l.diasParaNecessidade <= 7 ? "Crítico" : "Comprar";
@@ -55,3 +60,49 @@ export function planejarMateriais(previstos: Previsto[], movimentos: Movimento[]
 }
 
 const arred = (n: number) => Math.round(n * 100) / 100;
+
+export type LinhaConsumo = {
+  chave: string;
+  material: string;
+  unidade: string;
+  previsto: number;
+  utilizado: number;
+  descartado: number;
+  /** utilizado + descartado */
+  total: number;
+  /** descartado / total, em % (0 se nada gasto) */
+  perdaPct: number;
+  /** previsto − utilizado (negativo = usou mais que o previsto) */
+  saldoPrevisto: number;
+};
+
+/** Resumo do que foi usado e descartado (ex.: num serviço), comparado ao levantamento previsto. */
+export function resumoConsumo(
+  previstos: { material: string; unidade: string; quantidade: number }[],
+  movimentos: { material: string; unidade: string; tipo: string; quantidade: number }[],
+): LinhaConsumo[] {
+  const mapa = new Map<string, LinhaConsumo>();
+  const pegar = (material: string, unidade: string) => {
+    const k = chaveMaterial(material, unidade);
+    let l = mapa.get(k);
+    if (!l) {
+      l = { chave: k, material: material.trim(), unidade: unidade.trim(), previsto: 0, utilizado: 0, descartado: 0, total: 0, perdaPct: 0, saldoPrevisto: 0 };
+      mapa.set(k, l);
+    }
+    return l;
+  };
+  for (const p of previstos) pegar(p.material, p.unidade).previsto += Number(p.quantidade) || 0;
+  for (const m of movimentos) {
+    if (m.tipo === "saida") pegar(m.material, m.unidade).utilizado += Number(m.quantidade) || 0;
+    else if (m.tipo === "descarte") pegar(m.material, m.unidade).descartado += Number(m.quantidade) || 0;
+  }
+  for (const l of mapa.values()) {
+    l.previsto = arred(l.previsto);
+    l.utilizado = arred(l.utilizado);
+    l.descartado = arred(l.descartado);
+    l.total = arred(l.utilizado + l.descartado);
+    l.perdaPct = l.total ? Math.round((l.descartado / l.total) * 1000) / 10 : 0;
+    l.saldoPrevisto = arred(l.previsto - l.utilizado);
+  }
+  return [...mapa.values()].sort((a, b) => a.material.localeCompare(b.material));
+}

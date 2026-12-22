@@ -276,8 +276,25 @@ export const movimentosObraQuery = (obraId: string) =>
     queryFn: async () => check<Tables<"estoque_movimentos">[]>(await supabase.from("estoque_movimentos").select("*").eq("obra_id", obraId).order("data", { ascending: false })),
   });
 
-export async function registrarMovimento(input: { obra_id: string; material: string; unidade: string; tipo: "entrada" | "saida"; quantidade: number; data: string; observacao: string }) {
+export type TipoMovimento = "entrada" | "saida" | "descarte";
+
+export async function registrarMovimento(input: { obra_id: string; material: string; unidade: string; tipo: TipoMovimento; quantidade: number; data: string; observacao: string; servico_id?: string | null }) {
   check(await supabase.from("estoque_movimentos").insert(input));
+}
+
+/** Uso de material num serviço: quantidade utilizada (saída) e descartada (perda), num só registro de tela. */
+export async function registrarConsumoServico(input: { obra_id: string; servico_id: string; material: string; unidade: string; utilizado: number; descartado: number; data: string; observacao: string }) {
+  const base = { obra_id: input.obra_id, servico_id: input.servico_id, material: input.material, unidade: input.unidade, data: input.data, observacao: input.observacao };
+  const linhas = [
+    ...(input.utilizado > 0 ? [{ ...base, tipo: "saida", quantidade: input.utilizado }] : []),
+    ...(input.descartado > 0 ? [{ ...base, tipo: "descarte", quantidade: input.descartado }] : []),
+  ];
+  if (!linhas.length) throw new Error("Informe a quantidade utilizada ou descartada.");
+  check(await supabase.from("estoque_movimentos").insert(linhas));
+}
+
+export async function deleteMovimento(id: string) {
+  check(await supabase.from("estoque_movimentos").delete().eq("id", id));
 }
 
 // ---- Levantamento de materiais (manual ou vindo da Análise IA) ----

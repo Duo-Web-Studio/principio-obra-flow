@@ -58,7 +58,7 @@ function Page() {
   const [saving, setSaving] = useState(false);
 
   const materiais = useMemo(() => {
-    const linhas = planejarMateriais(previstos, movimentos, todayISO()).filter((l) => l.previsto > 0 && (l.consumido > 0 || l.estoque > 0));
+    const linhas = planejarMateriais(previstos, movimentos, todayISO()).filter((l) => l.previsto > 0 && (l.consumido > 0 || l.descartado > 0 || l.estoque > 0));
     return linhas.slice(0, 8).map((l) => ({ ...l, serie: serieMensal(movimentos.filter((m) => `${m.material.trim().toLowerCase()}|${m.unidade.trim().toLowerCase()}` === l.chave)) }));
   }, [previstos, movimentos]);
 
@@ -151,7 +151,7 @@ function Page() {
       <Reveal delay={0.25}>
         <div className="mb-3">
           <h3 className="font-display text-xl font-bold">Previsto x realizado — materiais</h3>
-          <p className="text-xs text-muted-foreground">Consumo acumulado (saídas do estoque) comparado ao previsto; barras: consumo nos últimos 6 meses</p>
+          <p className="text-xs text-muted-foreground">Utilizado (saídas) comparado ao previsto, com o descartado à parte; barras: uso nos últimos 6 meses</p>
         </div>
         {materiais.length === 0 && (
           <div className="surface p-8 text-center text-sm text-muted-foreground">
@@ -182,6 +182,7 @@ function Page() {
                     ))}
                   </div>
                 </div>
+                {m.descartado > 0 && <p className="mt-3 text-xs text-muted-foreground">Descartado: <b className="text-primary">{formatNumber(m.descartado)} {m.unidade}</b> ({((m.descartado / (m.consumido + m.descartado)) * 100).toFixed(1).replace(".", ",")}% de perda)</p>}
                 {above && <p className="mt-3 rounded-lg bg-primary/[0.06] px-2.5 py-1.5 text-xs text-primary">Consumo acima do previsto.</p>}
               </motion.div>
             );

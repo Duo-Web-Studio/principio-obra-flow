@@ -432,6 +432,35 @@ const levNeg = await erroDb2(`insert into public.obra_materiais_previstos (obra_
 ok(/check constraint/.test(levNeg ?? ""), "quantidade negativa é recusada");
 const levAnon = await como2("anon", null, () => db2.query(`select count(*) from public.obra_materiais_previstos`));
 ok(/permission denied/.test(levAnon.erro ?? ""), "anon não acessa o levantamento");
+
+// ---- 0005_consumo_servico.sql ----
+const consSql = readFileSync(join(raiz, "db/banco-novo/0005_consumo_servico.sql"), "utf8");
+let erroCons = null;
+try {
+  await db2.exec(consSql);
+} catch (e) {
+  erroCons = String(e.message);
+}
+ok(erroCons === null, "0005_consumo_servico aplica" + (erroCons ? ": " + erroCons : ""));
+let erroCons2 = null;
+try {
+  await db2.exec(consSql);
+} catch (e) {
+  erroCons2 = String(e.message);
+  await db2.exec("rollback");
+}
+ok(/já foi aplicado/.test(erroCons2 ?? ""), "0005_consumo_servico recusa segunda aplicação");
+const uso = await como2("authenticated", admin2, () =>
+  db2.query(
+    `insert into public.estoque_movimentos (obra_id, servico_id, material, unidade, tipo, quantidade) values ($1, $2, 'Concreto', 'm³', 'saida', 10), ($1, $2, 'Concreto', 'm³', 'descarte', 0.5) returning id`,
+    [obra2, servico2],
+  ),
+);
+ok(!uso.erro && uso.rows?.length === 2, "registra uso e descarte de material no serviço" + (uso.erro ? ": " + uso.erro : ""));
+const tipoRuim = await erroDb2(`insert into public.estoque_movimentos (obra_id, material, tipo, quantidade) values ($1, 'X', 'sumiu', 1)`, [obra2]);
+ok(/check constraint/.test(tipoRuim ?? ""), "tipo de movimento desconhecido é recusado");
+const consAnon = await como2("anon", null, () => db2.query(`select count(*) from public.estoque_movimentos`));
+ok(/permission denied/.test(consAnon.erro ?? ""), "anon não acessa movimentos de estoque");
 await db2.close();
 
 async function erroDb2(sql, params) {
