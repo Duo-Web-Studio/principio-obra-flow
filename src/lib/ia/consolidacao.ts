@@ -26,3 +26,18 @@ export function consolidarPaginaUnica(numero: number, itens: ItemLido[], referen
     })),
   };
 }
+
+/** Agrupa itens em lotes cuja soma de tamanhos não passa de `max` (um item maior que `max` fica sozinho no lote). */
+export function agruparEmLotes<T>(itens: T[], tamanho: (x: T) => number, max: number): T[][] {
+  const lotes: T[][] = [];
+  let atual: T[] = [];
+  let soma = 0;
+  for (const x of itens) {
+    const t = tamanho(x);
+    if (atual.length && soma + t > max) { lotes.push(atual); atual = []; soma = 0; }
+    atual.push(x);
+    soma += t;
+  }
+  if (atual.length) lotes.push(atual);
+  return lotes;
+}

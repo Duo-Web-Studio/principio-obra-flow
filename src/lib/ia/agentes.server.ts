@@ -2,7 +2,7 @@ import { z } from "zod";
 import { agenteById, COORDENADORES, disciplinaNome, type AgenteId } from "./agentes";
 import { gerarObjeto, type Uso } from "./ai.server";
 import { parseAtributos } from "./atributos";
-import { consolidarPaginaUnica } from "./consolidacao";
+import { agruparEmLotes, consolidarPaginaUnica } from "./consolidacao";
 import { decidirDisciplina, NAO_CLASSIFICADO, unirAssuntos, type PerfilDocumento } from "./classificacao";
 import type { Db } from "./db.server";
 import { quantidadeComPerdaPrevista } from "./perdas";
@@ -398,6 +398,9 @@ const REDES: Partial<Record<AgenteId, string>> = {
 
 const ORIGENS = ["extraido", "derivado", "inferido", "usuario"];
 
+/** Tamanho de cada lote de PDFs coordenado numa chamada (cabe na entrada e a resposta não é cortada). */
+const COORD_LOTE_CHARS = 45000;
+
 async function coordenador(ctx: Ctx, agente: AgenteId) {
   const def = agenteById(agente)!;
   const minhas = def.disciplinas ?? [];
@@ -405,22 +408,36 @@ async function coordenador(ctx: Ctx, agente: AgenteId) {
   // Documentos desta disciplina + documentos de outras disciplinas em que a IA encontrou conteúdo desta.
   const meus = pdfs.filter((d) => minhas.includes(d.disciplina) || (d.perfil?.disciplinas_secundarias ?? []).some((x) => minhas.includes(x)));
   if (!meus.length) return { ignorado: true, motivo: "Nenhum documento desta disciplina." };
-  let texto = "";
-  for (const d of meus) {
+  const blocoDoc = (d: Doc) => {
     const c = (d.consolidado ?? { itens: [], referencias: [] }) as Consolidado;
     const cruzado = !minhas.includes(d.disciplina);
     const assuntos = d.perfil?.assuntos?.length ? `; conteúdo identificado: ${d.perfil.assuntos.join(", ")}` : "";
-    texto += `\n### DOCUMENTO ${d.id} — ${d.nome_exibicao || d.nome} (${d.paginas} págs.${assuntos})${cruzado ? ` [documento da disciplina ${disciplinaNome(d.disciplina)} — use SOMENTE o que pertence a ${def.nome} e registre relação entre disciplinas]` : ""}\n`;
-    texto += c.itens.map((i) => `${i.ref} | ${i.categoria} | ${i.tipo}${i.subtipo ? "/" + i.subtipo : ""} | ${i.nome} | ${i.pavimento} | ${i.ambiente} | ${i.quantidade ?? "-"} ${i.unidade} | ${i.atributos} | ${i.origem_info} | págs ${i.paginas.join(",")} | "${i.trecho.slice(0, 100)}"`).join("\n");
+    let t = `\n### DOCUMENTO ${d.id} — ${d.nome_exibicao || d.nome} (${d.paginas} págs.${assuntos})${cruzado ? ` [documento da disciplina ${disciplinaNome(d.disciplina)} — use SOMENTE o que pertence a ${def.nome} e registre relação entre disciplinas]` : ""}\n`;
+    t += c.itens.map((i) => `${i.ref} | ${i.categoria} | ${i.tipo}${i.subtipo ? "/" + i.subtipo : ""} | ${i.nome} | ${i.pavimento} | ${i.ambiente} | ${i.quantidade ?? "-"} ${i.unidade} | ${i.atributos} | ${i.origem_info} | págs ${i.paginas.join(",")} | "${i.trecho.slice(0, 100)}"`).join("\n");
     const naoLoc = c.referencias.filter((r) => !r.localizado);
-    if (naoLoc.length) texto += `\nReferências não localizadas neste PDF: ${naoLoc.map((r) => r.ref).join("; ")}`;
-  }
+    if (naoLoc.length) t += `\nReferências não localizadas neste PDF: ${naoLoc.map((r) => r.ref).join("; ")}`;
+    return { id: d.id, t };
+  };
+  // Disciplina grande vai em lotes de PDFs, um por passo; cada lote recebe o que já foi registrado e reaproveita a ref do mesmo elemento.
+  const lotes = agruparEmLotes(meus.map(blocoDoc), (x) => x.t.length, COORD_LOTE_CHARS);
+  const prog = await progresso(ctx, agente);
+  const feitos = new Set<string>(Array.isArray(prog["feitos"]) ? (prog["feitos"] as string[]) : []);
+  const lote = lotes.find((l) => l.some((x) => !feitos.has(x.id)));
+  const total = { itens: Number(prog["itens"] ?? 0), relacoes: Number(prog["relacoes"] ?? 0), pendencias: Number(prog["pendencias"] ?? 0) };
+  if (!lote) return { documentos: meus.length, ...total };
+
+  const { data: existentes } = await ctx.db.from("modelo_elementos").select("id, ref, nome, ambiente, quantidade, atributos").eq("versao_id", ctx.versaoId).eq("agente", agente);
+  const jaReg = new Map((existentes ?? []).map((e) => [e.ref, e]));
+  let texto = lote.map((x) => x.t).join("");
   let truncado = false;
   if (texto.length > MAX_CHARS) { texto = texto.slice(0, MAX_CHARS); truncado = true; }
+  if (jaReg.size) {
+    texto += `\n\nITENS JÁ REGISTRADOS nesta disciplina (de PDFs coordenados antes). Se um item deste lote for o MESMO elemento, use EXATAMENTE a mesma ref e traga as fontes e atributos novos; não repita o que não mudou:\n${[...jaReg.values()].slice(0, 400).map((e) => `${e.ref} | ${e.nome} | ${e.ambiente}`).join("\n")}`;
+  }
   const r = await gerarObjeto(
     coordSchema,
     `Você é o COORDENADOR DA DISCIPLINA "${def.nome}" de uma construtora brasileira. Escopo: ${def.descricao}
-Você recebe a consolidação de TODOS os PDFs desta disciplina. Os PDFs são fragmentos do MESMO projeto: associe as informações entre documentos e construa UMA representação única. Um mesmo elemento citado em vários PDFs deve ser UM item com todas as fontes.
+Você recebe a consolidação dos PDFs desta disciplina (em projetos grandes, um lote por vez; os itens já registrados de lotes anteriores vêm listados no fim). Os PDFs são fragmentos do MESMO projeto: associe as informações entre documentos e construa UMA representação única. Um mesmo elemento citado em vários PDFs deve ser UM item com todas as fontes.
 ${REDES[agente] ?? ""}
 Cada item precisa de ref única (use o código do projeto quando houver; senão crie um identificador curto). relacoes ligam refs (tipo: alimenta, pertence_a, conecta, localizado_em, depende_de, detalha). fontes: documento_id (o ID após "DOCUMENTO"), página e trecho curto. etapa: etapa de obra (Fundação, Estrutura, Alvenaria, Instalações hidráulicas, Instalações elétricas, Infraestrutura de dados, Revestimentos, Cobertura, Acabamentos). confianca 0–100.
 Pendências: transforme ausências importantes em perguntas objetivas (ex.: "Circuito C12 identificado, porém sua proteção não foi localizada"; "Detalhe H07 referenciado e não enviado"). tipo: pergunta ou inconsistencia; severidade: baixa, media ou alta.
@@ -428,7 +445,7 @@ RESPOSTA COMPACTA (obrigatório): agrupe elementos iguais numa linha só com qua
 atributos: SEMPRE no formato "chave: valor; chave: valor" e SEM perder o que a consolidação trouxe — material, dimensões/seção, espessura, especificação (fck, classe, acabamento), peitoril, folhas, normas. Ex.: "material: madeira maciça; largura: 0,90 m; altura: 2,10 m".
 ${REGRAS}`,
     texto,
-    { uso: ctx.uso, esforco: "low", maxTokens: 16000 },
+    { uso: ctx.uso, esforco: "low", maxTokens: 32000 },
   );
   if (!r) throw new Error("O coordenador não retornou um resultado válido.");
 
@@ -438,14 +455,23 @@ ${REGRAS}`,
 
   const usados = new Set<string>();
   const itens = r.itens.map((it, i) => {
-    let ref = it.ref.trim() || `${agente}-${i + 1}`;
-    if (usados.has(ref)) ref = `${ref}#${i + 1}`;
+    let ref = it.ref.trim() || `${agente}-${total.itens + i + 1}`;
+    if (usados.has(ref)) ref = `${ref}#${total.itens + i + 1}`;
     usados.add(ref);
     return { ...it, ref };
   });
-  const refId = new Map<string, string>();
-  for (let i = 0; i < itens.length; i += 100) {
-    const bloco = itens.slice(i, i + 100);
+  const refId = new Map<string, string>([...jaReg.values()].map((e) => [e.ref, e.id]));
+  // Mesmo elemento de um lote anterior: soma atributos novos e preenche a quantidade que faltava; não cria duplicata.
+  for (const it of itens.filter((x) => jaReg.has(x.ref))) {
+    const e = jaReg.get(it.ref)!;
+    await ctx.db.from("modelo_elementos").update({
+      atributos: { ...parseAtributos(it.atributos), ...((e.atributos ?? {}) as Record<string, string>) },
+      ...(e.quantidade == null && it.quantidade != null ? { quantidade: it.quantidade } : {}),
+    }).eq("id", e.id);
+  }
+  const novos = itens.filter((x) => !jaReg.has(x.ref));
+  for (let i = 0; i < novos.length; i += 100) {
+    const bloco = novos.slice(i, i + 100);
     const { data: ins, error } = await ctx.db
       .from("modelo_elementos")
       .insert(
@@ -486,8 +512,13 @@ ${REGRAS}`,
     .filter((x) => x.origem_id && x.destino_id && x.origem_id !== x.destino_id);
   for (let i = 0; i < rels.length; i += 200) await ctx.db.from("modelo_relacoes").insert(rels.slice(i, i + 200));
   for (const p of r.pendencias.slice(0, 40)) await pendencia(ctx, agente, p);
-  if (truncado) await pendencia(ctx, agente, { tipo: "inconsistencia", severidade: "media", titulo: "Disciplina muito extensa", descricao: "Parte do conteúdo consolidado excedeu o limite de uma única coordenação. Revise se todos os elementos aparecem no modelo." });
-  return { documentos: meus.length, itens: itens.length, relacoes: rels.length, pendencias: r.pendencias.length };
+  if (truncado) await pendencia(ctx, agente, { tipo: "inconsistencia", severidade: "media", titulo: "Documento muito extenso", descricao: "Parte do conteúdo consolidado de um PDF excedeu o limite de uma coordenação. Revise se todos os elementos aparecem no modelo." });
+
+  for (const x of lote) feitos.add(x.id);
+  const acum = { itens: total.itens + novos.length, relacoes: total.relacoes + rels.length, pendencias: total.pendencias + Math.min(r.pendencias.length, 40) };
+  const restantes = meus.filter((d) => !feitos.has(d.id)).length;
+  if (restantes > 0) return { continuar: true, feitos: [...feitos], restantes, ...acum };
+  return { documentos: meus.length, ...acum };
 }
 
 // ---------- Utilidades da camada de integração ----------

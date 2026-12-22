@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { consolidarPaginaUnica } from "./consolidacao";
+import { agruparEmLotes, consolidarPaginaUnica } from "./consolidacao";
 
 const item = (ref: string, nome: string, quantidade: number | null = 1) => ({
   ref, categoria: "elemento", tipo: "esquadria", subtipo: "", nome, pavimento: "Térreo", ambiente: "Sala",
@@ -25,4 +25,14 @@ describe("consolidarPaginaUnica", () => {
       { ref: "ver HID-03", localizado: false, descricao: "ver HID-03" },
     ]);
   });
+});
+
+describe("agruparEmLotes", () => {
+  it("respeita o tamanho máximo e mantém a ordem", () => {
+    expect(agruparEmLotes([30, 20, 40, 10, 50], (x) => x, 60)).toEqual([[30, 20], [40, 10], [50]]);
+  });
+  it("item maior que o máximo fica sozinho", () => {
+    expect(agruparEmLotes([100, 5, 5], (x) => x, 60)).toEqual([[100], [5, 5]]);
+  });
+  it("lista vazia não gera lotes", () => expect(agruparEmLotes([], () => 1, 10)).toEqual([]));
 });
