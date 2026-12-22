@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseQuantidade, planejarSincronizacao, refDe } from "./sincronizar-plano";
+import { parseQuantidade, planejarSincronizacao, refDe, materiaisNaoEditados } from "./sincronizar-plano";
 
 const crono = [{ nome: "Alvenaria", inicio: "2026-11-01", fim: "2026-11-20", servicos: [{ nome: "Reboco interno", inicio: "2026-11-05", fim: "2026-11-15", quantidade: "312,4 m²" }] }];
 const etapa = { id: "e1", nome: "Alvenaria", origem_ref: refDe("Alvenaria") };
@@ -32,5 +32,16 @@ describe("planejarSincronizacao", () => {
 
   it("lê quantidade em formato brasileiro", () => {
     expect(parseQuantidade("1.312,4 m²")).toEqual({ num: 1312.4, unidade: "m²" });
+  });
+});
+
+describe("materiaisNaoEditados", () => {
+  it("não recria material da análise que alguém já ajustou à mão", () => {
+    const mats = [
+      { nome: "Concreto", unidade: "m³", etapa: "Fundação" },
+      { nome: "Aço CA-50", unidade: "kg", etapa: "Fundação" },
+    ];
+    const r = materiaisNaoEditados(mats, [refDe("Fundação", "Concreto", "m³"), null]);
+    expect(r.map((m) => m.nome)).toEqual(["Aço CA-50"]);
   });
 });

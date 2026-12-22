@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
-import { ArrowRight, CalendarDays, Clock3, Package, Ruler, ShoppingCart, Users } from "lucide-react";
+import { ArrowRight, CalendarDays, Clock3, Package, Plus, Ruler, ShoppingCart, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { StatusBadge } from "@/components/shared/StatusBadge";
@@ -9,6 +9,8 @@ import { ProgressBar } from "@/components/shared/ProgressBar";
 import { Reveal } from "@/components/shared/Reveal";
 import { PurchaseStatusBadge } from "@/components/compras/PurchaseStatusBadge";
 import { NewPurchaseSheet } from "@/components/compras/NewPurchaseSheet";
+import { MaterialDialog } from "@/components/obras/LevantamentoMateriais";
+import { useSession } from "./route";
 import { formatBRL } from "@/data/mock";
 import { fmtDate, materiaisObraQuery, movimentosObraQuery, obrasQuery, todayISO } from "@/lib/obras-api";
 import { chaveMaterial, planejarMateriais } from "@/lib/estoque";
@@ -51,6 +53,8 @@ function Page() {
   const { data: movimentos = [] } = useQuery({ ...movimentosObraQuery(id), enabled: !!obra });
   const { purchases, items, supplierName } = useCompras();
   const [planejar, setPlanejar] = useState(false);
+  const [novoMaterial, setNovoMaterial] = useState(false);
+  const isAdmin = useSession().role === "admin";
   const activeTab = tab ?? "resumo";
 
   // Materiais previstos da etapa x estoque da obra (saldo derivado) x preço da última compra do mesmo item.
@@ -133,7 +137,7 @@ function Page() {
                 {[
                   ["Cronograma", servico.inicio || servico.fim ? `Serviço planejado de ${fmtDate(servico.inicio)} a ${fmtDate(servico.fim)}.` : "Serviço ainda sem datas no cronograma."],
                   ["Quantitativo", servico.quantidade ? `${servico.quantidade} previstos para o serviço.` : "Quantidade ainda não informada."],
-                  ["Materiais", materiais.length ? `${materiais.length} material(is) previsto(s) para a etapa ${etapa.nome}.` : "Nenhum material previsto para a etapa (chegam pela análise de projetos vinculada à obra)."],
+                  ["Materiais", materiais.length ? `${materiais.length} material(is) previsto(s) para a etapa ${etapa.nome}.` : "Nenhum material previsto para a etapa: faça o levantamento manual ou use a análise de projetos."],
                   ["Estoque", materiais.length ? `${disponibilidade}% dos materiais previstos já estão no canteiro.` : "Sem comparação com o estoque."],
                   ["Compra", aComprar.length ? `Necessidade de compra para ${aComprar.length} item(ns)${proximaCompra ? `, comprar até ${fmtDate(proximaCompra)}` : ""}.` : comprasEtapa.length ? `${comprasEtapa.length} compra(s) vinculada(s) à etapa.` : "Nenhuma necessidade de compra pendente."],
                 ].map(([t, d], i) => (
@@ -165,11 +169,15 @@ function Page() {
             <div className="surface p-5">
               <div className="mb-4 flex items-center justify-between gap-3">
                 <h3 className="font-display text-xl font-bold">Materiais da etapa</h3>
-                <span className="text-xs text-muted-foreground">Previsto x estoque do canteiro</span>
+                {isAdmin ? (
+                  <Button variant="outline" size="sm" className="rounded-xl" onClick={() => setNovoMaterial(true)}><Plus /> Adicionar material</Button>
+                ) : (
+                  <span className="text-xs text-muted-foreground">Previsto x estoque do canteiro</span>
+                )}
               </div>
               {materiais.length === 0 ? (
                 <div className="rounded-2xl border border-dashed border-border py-10 text-center text-sm text-muted-foreground">
-                  Nenhum material previsto para esta etapa. Os materiais chegam quando uma análise de projetos é vinculada à obra.
+                  Nenhum material previsto para esta etapa. Faça o levantamento manual em "Adicionar material" ou vincule uma análise de projetos à obra.
                 </div>
               ) : (
                 <div className="overflow-x-auto rounded-2xl border border-line">
@@ -269,6 +277,7 @@ function Page() {
         </TabsContent>
       </Tabs>
 
+      <MaterialDialog obra={obra} open={novoMaterial} defaults={{ etapaId: etapa.id, servicoId: servico.id }} onClose={() => setNovoMaterial(false)} />
       <NewPurchaseSheet
         open={planejar}
         onOpenChange={setPlanejar}

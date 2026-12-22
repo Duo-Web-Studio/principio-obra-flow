@@ -31,6 +31,11 @@ Cria `fornecedores`, `compras` (código `CMP-00001` automático), `compra_itens`
 Só a equipe ativa (admin ou compras) lê e grava; anon não acessa nada; obra com compras não pode ser apagada.
 Roda numa transação com trava (recusa banco sem a 0001 e segunda aplicação) e autoverificação. `bun run test:banco-novo` também a testa.
 
+## 1.2 Levantamento manual de materiais (`0004_levantamento_manual.sql`)
+
+Aplique **uma vez**, depois do arquivo único (independe da 0003). Acrescenta a `obra_materiais_previstos` as colunas `servico_id`, `memoria_calculo`, `perda` e `editado_manual`, para o levantamento de materiais e quantitativos ser feito à mão, além da Análise IA.
+Linhas manuais têm `origem_analise_id` nulo e nunca são apagadas pela sincronização da análise; uma linha da IA ajustada à mão vira manual (mantém `origem_ref`) e a sincronização não a recria por cima. Escrita continua só para admin.
+
 ## 2. Configuração do Supabase Auth
 
 - **Authentication → Sign In / Providers → desligar "Allow new users to sign up".** O app não tem cadastro público: as contas são criadas pelo admin em Configurações → Usuários (`src/lib/equipe.functions.ts`, com a service role).

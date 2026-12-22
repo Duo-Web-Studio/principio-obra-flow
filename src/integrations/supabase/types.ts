@@ -1096,43 +1096,55 @@ export type Database = {
         Row: {
           comprar_ate: string | null
           created_at: string
+          editado_manual: boolean
           etapa: string
           etapa_id: string | null
           id: string
           material: string
+          memoria_calculo: string
           obra_id: string
           origem_analise_id: string | null
           origem_elemento_id: string | null
           origem_ref: string | null
+          perda: number
           quantidade: number
+          servico_id: string | null
           unidade: string
         }
         Insert: {
           comprar_ate?: string | null
           created_at?: string
+          editado_manual?: boolean
           etapa?: string
           etapa_id?: string | null
           id?: string
           material: string
+          memoria_calculo?: string
           obra_id: string
           origem_analise_id?: string | null
           origem_elemento_id?: string | null
           origem_ref?: string | null
+          perda?: number
           quantidade?: number
+          servico_id?: string | null
           unidade?: string
         }
         Update: {
           comprar_ate?: string | null
           created_at?: string
+          editado_manual?: boolean
           etapa?: string
           etapa_id?: string | null
           id?: string
           material?: string
+          memoria_calculo?: string
           obra_id?: string
           origem_analise_id?: string | null
           origem_elemento_id?: string | null
           origem_ref?: string | null
+          perda?: number
           quantidade?: number
+          servico_id?: string | null
           unidade?: string
         }
         Relationships: [

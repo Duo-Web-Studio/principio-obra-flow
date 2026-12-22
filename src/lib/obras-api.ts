@@ -279,3 +279,33 @@ export const movimentosObraQuery = (obraId: string) =>
 export async function registrarMovimento(input: { obra_id: string; material: string; unidade: string; tipo: "entrada" | "saida"; quantidade: number; data: string; observacao: string }) {
   check(await supabase.from("estoque_movimentos").insert(input));
 }
+
+// ---- Levantamento de materiais (manual ou vindo da Análise IA) ----
+export type MaterialPrevistoRow = Tables<"obra_materiais_previstos">;
+
+export interface MaterialLevantamentoInput {
+  material: string;
+  unidade: string;
+  quantidade: number;
+  etapa_id: string | null;
+  etapa: string;
+  servico_id: string | null;
+  memoria_calculo: string;
+  perda: number;
+  comprar_ate: string | null;
+}
+
+export const invalidateMateriais = (qc: QueryClient, obraId: string) => qc.invalidateQueries({ queryKey: ["obras", "materiais", obraId] });
+
+export async function createMaterialPrevisto(obraId: string, input: MaterialLevantamentoInput) {
+  check(await supabase.from("obra_materiais_previstos").insert({ ...input, obra_id: obraId, editado_manual: true }));
+}
+
+/** Ajuste à mão: a linha deixa de pertencer à análise (a sincronização não a apaga nem recria por cima). */
+export async function updateMaterialPrevisto(id: string, input: MaterialLevantamentoInput) {
+  check(await supabase.from("obra_materiais_previstos").update({ ...input, editado_manual: true, origem_analise_id: null }).eq("id", id));
+}
+
+export async function deleteMaterialPrevisto(id: string) {
+  check(await supabase.from("obra_materiais_previstos").delete().eq("id", id));
+}

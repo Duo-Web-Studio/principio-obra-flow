@@ -1,5 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
-import { parseQuantidade, planejarSincronizacao, refDe, type CronoEtapa } from "./sincronizar-plano";
+import { materiaisNaoEditados, parseQuantidade, planejarSincronizacao, refDe, type CronoEtapa } from "./sincronizar-plano";
 
 export type MaterialPrevisto = { nome: string; unidade: string; etapa: string; quantidade_prevista: number; elementos: string[]; comprar_ate?: string | null };
 
@@ -45,9 +45,12 @@ export async function sincronizarObra(analiseId: string, obraId: string, versaoI
   if (plano.servicosRemover.length) ok(await supabase.from("servicos").delete().in("id", plano.servicosRemover));
   if (plano.etapasRemover.length) ok(await supabase.from("etapas").delete().in("id", plano.etapasRemover));
 
+  // Levantamento manual (origem_analise_id nulo) nunca é apagado; o que veio da análise e foi ajustado à mão prevalece.
   ok(await supabase.from("obra_materiais_previstos").delete().eq("obra_id", obraId).eq("origem_analise_id", analiseId));
-  if (materiais.length) {
-    ok(await supabase.from("obra_materiais_previstos").insert(materiais.map((m) => ({
+  const editados = ok(await supabase.from("obra_materiais_previstos").select("origem_ref").eq("obra_id", obraId).eq("editado_manual", true).not("origem_ref", "is", null));
+  const novos = materiaisNaoEditados(materiais, editados.map((e) => e.origem_ref));
+  if (novos.length) {
+    ok(await supabase.from("obra_materiais_previstos").insert(novos.map((m) => ({
       obra_id: obraId, origem_analise_id: analiseId, origem_elemento_id: m.elementos[0] ?? null, material: m.nome, unidade: m.unidade,
       quantidade: m.quantidade_prevista, etapa: m.etapa, etapa_id: idPorRef.get(refDe(m.etapa)) ?? null, comprar_ate: m.comprar_ate ?? null,
       origem_ref: refDe(m.etapa, m.nome, m.unidade),

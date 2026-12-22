@@ -77,3 +77,9 @@ export function planejarSincronizacao(crono: CronoEtapa[], etapas: EtapaExistent
   for (const [ref, e] of etapaPorRef) if (!etapasVistas.has(ref) && !restantesPorEtapa.get(e.id)) p.etapasRemover.push(e.id);
   return p;
 }
+
+/** Materiais da análise a inserir na obra: os que alguém já ajustou à mão (mesmo origem_ref) prevalecem e não são recriados. */
+export function materiaisNaoEditados<M extends { nome: string; unidade: string; etapa: string }>(materiais: M[], refsEditadas: Iterable<string | null>): M[] {
+  const editadas = new Set([...refsEditadas].filter(Boolean));
+  return materiais.filter((m) => !editadas.has(refDe(m.etapa, m.nome, m.unidade)));
+}

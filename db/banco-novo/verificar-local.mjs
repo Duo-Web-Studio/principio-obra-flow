@@ -395,6 +395,43 @@ const apagaObra = await erroDb2(`delete from public.obras where id = $1`, [obra2
 ok(/foreign key|violates/.test(apagaObra ?? ""), "obra com compras não pode ser apagada (arquivo financeiro preservado)");
 const b2 = await db2.query(`select public from storage.buckets where id = 'compras-docs'`);
 ok(b2.rows[0]?.public === false, "bucket compras-docs existe e é privado");
+
+// ---- 0004_levantamento_manual.sql ----
+const levSql = readFileSync(join(raiz, "db/banco-novo/0004_levantamento_manual.sql"), "utf8");
+let erroLev = null;
+try {
+  await db2.exec(levSql);
+} catch (e) {
+  erroLev = String(e.message);
+}
+ok(erroLev === null, "0004_levantamento_manual aplica" + (erroLev ? ": " + erroLev : ""));
+let erroLev2 = null;
+try {
+  await db2.exec(levSql);
+} catch (e) {
+  erroLev2 = String(e.message);
+  await db2.exec("rollback");
+}
+ok(/já foi aplicado/.test(erroLev2 ?? ""), "0004_levantamento_manual recusa segunda aplicação");
+const admin2 = await usuario2("admin2@exemplo.com", "admin");
+const etapa2 = (await db2.query(`insert into public.etapas (obra_id, nome) values ($1, 'Fundação') returning id`, [obra2])).rows[0].id;
+const servico2 = (await db2.query(`insert into public.servicos (etapa_id, nome) values ($1, 'Sapatas') returning id`, [etapa2])).rows[0].id;
+const manual = await como2("authenticated", admin2, () =>
+  db2.query(
+    `insert into public.obra_materiais_previstos (obra_id, etapa_id, servico_id, etapa, material, unidade, quantidade, memoria_calculo, perda, editado_manual)
+     values ($1, $2, $3, 'Fundação', 'Concreto', 'm³', 12.6, '12 × 1', 5, true) returning id`,
+    [obra2, etapa2, servico2],
+  ),
+);
+ok(!manual.erro && manual.rows?.length === 1, "admin registra material no levantamento manual (serviço, fórmula, perda)" + (manual.erro ? ": " + manual.erro : ""));
+const levCompras = await como2("authenticated", cAtivo, () =>
+  db2.query(`insert into public.obra_materiais_previstos (obra_id, material, quantidade) values ($1, 'Areia', 1)`, [obra2]),
+);
+ok(/row-level security/.test(levCompras.erro ?? ""), "perfil Compras não altera o levantamento (só admin)");
+const levNeg = await erroDb2(`insert into public.obra_materiais_previstos (obra_id, material, quantidade) values ($1, 'X', -1)`, [obra2]);
+ok(/check constraint/.test(levNeg ?? ""), "quantidade negativa é recusada");
+const levAnon = await como2("anon", null, () => db2.query(`select count(*) from public.obra_materiais_previstos`));
+ok(/permission denied/.test(levAnon.erro ?? ""), "anon não acessa o levantamento");
 await db2.close();
 
 async function erroDb2(sql, params) {

@@ -9,6 +9,9 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 import { StatCard } from "@/components/shared/StatCard";
 import { Reveal } from "@/components/shared/Reveal";
 import { ObraSelect, pickObra } from "@/components/obras/ObraSelect";
+import { LevantamentoMateriais } from "@/components/obras/LevantamentoMateriais";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useSession } from "@/routes/_authenticated/route";
 import { fmtDate, materiaisObraQuery, movimentosObraQuery, obrasQuery, registrarMovimento, todayISO } from "@/lib/obras-api";
 import { planejarMateriais, type LinhaMaterial } from "@/lib/estoque";
 import { cn } from "@/lib/utils";
@@ -23,6 +26,8 @@ const num = (n: number) => n.toLocaleString("pt-BR", { maximumFractionDigits: 2 
 
 export function MateriaisPanel() {
   const qc = useQueryClient();
+  const isAdmin = useSession().role === "admin";
+  const [aba, setAba] = useState("planejamento");
   const { data: obras = [], isLoading } = useQuery(obrasQuery);
   const [obraId, setObraId] = useState<string>();
   const obra = pickObra(obras, obraId);
@@ -42,7 +47,20 @@ export function MateriaisPanel() {
   const movDoSel = sel ? movimentos.filter((m) => `${m.material.trim().toLowerCase()}|${m.unidade.trim().toLowerCase()}` === sel.chave) : [];
 
   return (
-    <div className="space-y-6">
+    <Tabs value={aba} onValueChange={setAba} className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <TabsList className="h-11 rounded-xl bg-card p-1">
+          <TabsTrigger value="planejamento" className="rounded-lg px-4 data-[state=active]:bg-graphite data-[state=active]:text-primary-foreground">Planejamento de compra</TabsTrigger>
+          <TabsTrigger value="levantamento" className="rounded-lg px-4 data-[state=active]:bg-graphite data-[state=active]:text-primary-foreground">Levantamento de materiais</TabsTrigger>
+        </TabsList>
+        <ObraSelect obras={obras} value={obra} onChange={setObraId} />
+      </div>
+
+      <TabsContent value="levantamento" className="mt-0">
+        <LevantamentoMateriais obra={obra} canEdit={isAdmin} />
+      </TabsContent>
+
+      <TabsContent value="planejamento" className="mt-0 space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap gap-2">
           {filtros.map((f) => (
@@ -53,7 +71,6 @@ export function MateriaisPanel() {
         </div>
         <div className="flex gap-2">
           <Button variant="outline" className="rounded-xl" onClick={() => setNovo({ material: "", unidade: "", tipo: "entrada" })}><ArrowDownToLine /> Registrar entrada</Button>
-          <ObraSelect obras={obras} value={obra} onChange={setObraId} />
         </div>
       </div>
 
@@ -96,13 +113,20 @@ export function MateriaisPanel() {
               ))}
               {rows.length === 0 && (
                 <tr><td colSpan={7} className="px-5 py-12 text-center text-sm text-muted-foreground">
-                  {linhas.length === 0 ? "Nenhum material previsto ainda. Os materiais chegam aqui quando uma análise de projetos é vinculada à obra, ou ao registrar uma entrada." : "Nenhuma necessidade de material neste período."}
+                  {linhas.length === 0 ? (
+                    <>
+                      Nenhum material previsto ainda.{" "}
+                      <button type="button" className="font-medium text-primary hover:underline" onClick={() => setAba("levantamento")}>Faça o levantamento manual</button>
+                      {" "}ou vincule uma análise de projetos à obra.
+                    </>
+                  ) : "Nenhuma necessidade de material neste período."}
                 </td></tr>
               )}
             </tbody>
           </table>
         </div>
       </Reveal>
+      </TabsContent>
 
       <Sheet open={!!sel} onOpenChange={(o) => !o && setSel(null)}>
         <SheetContent className="w-full overflow-y-auto sm:max-w-lg">
@@ -166,7 +190,7 @@ export function MateriaisPanel() {
           )}
         </SheetContent>
       </Sheet>
-    </div>
+    </Tabs>
   );
 }
 
