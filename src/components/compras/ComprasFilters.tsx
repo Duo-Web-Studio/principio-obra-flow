@@ -1,7 +1,8 @@
 import { Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { comprasProjects, purchaseCategories, sectors, suppliers } from "@/data/compras-mock";
+import { purchaseCategories, sectors } from "@/lib/compras-config";
+import { useCompras } from "@/lib/compras-store";
 import { purchaseStatuses } from "@/types/compras";
 
 export interface FiltersState {
@@ -30,6 +31,7 @@ interface Props {
 }
 
 export function ComprasFilters({ value, onChange, hideProject, showStatus = true }: Props) {
+  const { projects, suppliers } = useCompras();
   const set = (patch: Partial<FiltersState>) => onChange({ ...value, ...patch });
 
   return (
@@ -50,7 +52,7 @@ export function ComprasFilters({ value, onChange, hideProject, showStatus = true
           <SelectTrigger className="h-10 rounded-xl" aria-label="Filtrar por obra"><SelectValue placeholder="Obra" /></SelectTrigger>
           <SelectContent>
             <SelectItem value="todas">Todas as obras</SelectItem>
-            {comprasProjects.map((p) => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}
+            {projects.map((p) => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}
           </SelectContent>
         </Select>
       )}

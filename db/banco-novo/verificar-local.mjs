@@ -315,7 +315,96 @@ ok(
   "arquivo único recusa banco que já tem tabelas (ex.: Lovable)",
 );
 ok((await db2.query(CATALOGO)).rows[0].f === f2, "recusa não altera nada (transação desfeita)");
+
+// ---- 0003_compras.sql, aplicado depois do arquivo único (como no banco novo) ----
+const comprasSql = readFileSync(join(raiz, "db/banco-novo/0003_compras.sql"), "utf8");
+let erroCompras = null;
+try {
+  await db2.exec(comprasSql);
+} catch (e) {
+  erroCompras = String(e.message);
+}
+ok(erroCompras === null, "0003_compras aplica depois do arquivo único" + (erroCompras ? ": " + erroCompras : ""));
+let erroCompras2 = null;
+try {
+  await db2.exec(comprasSql);
+} catch (e) {
+  erroCompras2 = String(e.message);
+  await db2.exec("rollback");
+}
+ok(/já foi aplicado/.test(erroCompras2 ?? ""), "0003_compras recusa segunda aplicação");
+
+const como2 = async (papel, sub, fn) => {
+  await db2.query(`select set_config('request.jwt.claims', $1, false)`, [sub ? JSON.stringify({ sub, role: papel }) : ""]);
+  await db2.exec(`set role ${papel}`);
+  try {
+    return await fn();
+  } catch (e) {
+    return { erro: String(e.message) };
+  } finally {
+    await db2.exec(`reset role`);
+  }
+};
+const usuario2 = async (email, papel, ativo = true) => {
+  const id = (await db2.query(`insert into auth.users (email, email_confirmed_at) values ($1, now()) returning id`, [email])).rows[0].id;
+  await db2.query(
+    `insert into public.profiles (id, nome, email, ativo) values ($1, 'T', $2, $3) on conflict (id) do update set ativo = excluded.ativo`,
+    [id, email, ativo],
+  );
+  if (papel) await db2.query(`insert into public.user_roles (user_id, role) values ($1, $2)`, [id, papel]);
+  return id;
+};
+const cAtivo = await usuario2("compras@exemplo.com", "compras");
+const cInativo = await usuario2("inativo@exemplo.com", "compras", false);
+const cSemPapel = await usuario2("intruso@exemplo.com", null);
+const obra2 = (await db2.query(`insert into public.obras (nome) values ('Obra compras') returning id`)).rows[0].id;
+
+const criou = await como2("authenticated", cAtivo, async () => {
+  const f = (await db2.query(`insert into public.fornecedores (nome) values ('Fornecedor A') returning id`)).rows[0].id;
+  const c = (
+    await db2.query(
+      `insert into public.compras (obra_id, fornecedor_id, setor, categoria, descricao) values ($1, $2, 'estrutura', 'materiais', 'Aço') returning id, codigo, created_by`,
+      [obra2, f],
+    )
+  ).rows[0];
+  await db2.query(`insert into public.compra_itens (compra_id, descricao, quantidade, preco_unitario) values ($1, 'Aço CA-50', 10, 52.5)`, [c.id]);
+  const n = (
+    await db2.query(
+      `insert into public.notas_fiscais (compra_id, obra_id, fornecedor_id, setor, categoria, numero, valor) values ($1, $2, $3, 'estrutura', 'materiais', 'NF 1', 525) returning id`,
+      [c.id, obra2, f],
+    )
+  ).rows[0].id;
+  await db2.query(`insert into public.compra_documentos (compra_id, nota_id, tipo, nome, arquivo_path) values ($1, $2, 'Nota fiscal', 'nf.pdf', 'x/nf.pdf')`, [c.id, n]);
+  await db2.query(`insert into public.compra_historico (compra_id, descricao) values ($1, 'cadastrou a compra.')`, [c.id]);
+  await db2.query(`insert into storage.objects (bucket_id, name) values ('compras-docs', 'x/nf.pdf')`);
+  return c;
+});
+ok(!criou.erro && criou.codigo === "CMP-00001", "perfil Compras cadastra fornecedor, compra (código CMP-00001), item, nota, documento e histórico" + (criou.erro ? ": " + criou.erro : ""));
+ok(criou.created_by === cAtivo, "compra registra quem cadastrou (auth.uid())");
+const leInativo = await como2("authenticated", cInativo, () => db2.query(`select count(*)::int n from public.compras`));
+ok(leInativo.rows?.[0].n === 0, "usuário desativado não vê compras");
+const escreveSemPapel = await como2("authenticated", cSemPapel, () => db2.query(`insert into public.fornecedores (nome) values ('X')`));
+ok(/row-level security/.test(escreveSemPapel.erro ?? ""), "usuário sem papel não cadastra fornecedor");
+const docSemPapel = await como2("authenticated", cSemPapel, () => db2.query(`select count(*)::int n from storage.objects where bucket_id = 'compras-docs'`));
+ok(docSemPapel.rows?.[0].n === 0, "usuário sem papel não vê documentos de compras");
+const anonCompras = await como2("anon", null, () => db2.query(`select count(*) from public.compras`));
+ok(/permission denied/.test(anonCompras.erro ?? ""), "anon não acessa compras");
+const truncate = await como2("authenticated", cAtivo, () => db2.query(`truncate public.compras cascade`));
+ok(/permission denied/.test(truncate.erro ?? ""), "authenticated não faz TRUNCATE em compras");
+const apagaObra = await erroDb2(`delete from public.obras where id = $1`, [obra2]);
+ok(/foreign key|violates/.test(apagaObra ?? ""), "obra com compras não pode ser apagada (arquivo financeiro preservado)");
+const b2 = await db2.query(`select public from storage.buckets where id = 'compras-docs'`);
+ok(b2.rows[0]?.public === false, "bucket compras-docs existe e é privado");
 await db2.close();
+
+async function erroDb2(sql, params) {
+  try {
+    await db2.query(sql, params);
+    return null;
+  } catch (e) {
+    return String(e.message);
+  }
+}
 
 console.log(falhas ? `\n${falhas} verificação(ões) FALHARAM` : "\nTodas as verificações passaram");
 process.exit(falhas ? 1 : 0);

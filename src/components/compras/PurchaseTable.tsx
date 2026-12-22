@@ -1,11 +1,13 @@
 import { Link } from "@tanstack/react-router";
 import { ChevronRight, FileText } from "lucide-react";
-import { categoryName, formatDate, projectName, sectorName, supplierName } from "@/data/compras-mock";
+import { categoryName, formatDate, sectorName } from "@/lib/compras-config";
+import { useCompras } from "@/lib/compras-store";
 import { formatBRL } from "@/data/mock";
 import type { Purchase } from "@/types/compras";
 import { PurchaseStatusBadge } from "./PurchaseStatusBadge";
 
 export function PurchaseTable({ purchases, showProject = true }: { purchases: Purchase[]; showProject?: boolean }) {
+  const { projectName, supplierName } = useCompras();
   if (purchases.length === 0) {
     return (
       <div className="rounded-2xl border border-dashed border-border py-12 text-center text-sm text-muted-foreground">

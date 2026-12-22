@@ -115,8 +115,6 @@ export interface PurchaseItem {
   unit: string;
   unitPrice: number;
   totalPrice: number;
-  /** Reservado para o cruzamento futuro com a Análise Inteligente de Projetos. */
-  plannedQuantity?: number | undefined;
 }
 
 export interface PurchaseDocument {
@@ -125,7 +123,8 @@ export interface PurchaseDocument {
   invoiceId?: string | undefined;
   type: PurchaseDocumentType;
   name: string;
-  fileUrl?: string | undefined;
+  /** Caminho no bucket privado compras-docs (abrir com URL assinada). */
+  filePath?: string | undefined;
   size: string;
   uploadedBy: string;
   uploadedAt: string;
@@ -141,7 +140,8 @@ export interface Invoice {
   invoiceNumber: string;
   issueDate: string;
   value: number;
-  fileUrl?: string | undefined;
+  /** Caminho no bucket privado compras-docs (abrir com URL assinada). */
+  filePath?: string | undefined;
   fileName: string;
   status: DocumentStatus;
 }

@@ -1,16 +1,18 @@
 import { useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { ArrowLeft, BadgeCheck, Copy, Download, FilePlus2, FileText, Link2, Trash2 } from "lucide-react";
+import { ArrowLeft, BadgeCheck, Copy, Download, FilePlus2, FileText, Paperclip, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Reveal } from "@/components/shared/Reveal";
 import { PurchaseStatusBadge } from "@/components/compras/PurchaseStatusBadge";
 import { NewInvoiceSheet } from "@/components/compras/NewInvoiceSheet";
 import { useCompras } from "@/lib/compras-store";
-import { categoryName, costCenterLabel, formatDate, projectName, sectorName, supplierName, suppliers } from "@/data/compras-mock";
+import { categoryName, costCenterLabel, formatDate, sectorName } from "@/lib/compras-config";
 import { formatBRL } from "@/data/mock";
+import { purchaseDocumentTypes, purchaseStatuses, type PurchaseDocumentType, type PurchaseStatus } from "@/types/compras";
 
 export const Route = createFileRoute("/_authenticated/compras-notas/compra/$compraId")({
   head: () => ({
@@ -29,16 +31,34 @@ export const Route = createFileRoute("/_authenticated/compras-notas/compra/$comp
 function Page() {
   const { compraId } = Route.useParams();
   const navigate = useNavigate();
-  const { purchases, itemsOf, documentsOf, historyOf, invoiceOf, markAsPaid, linkStage, duplicatePurchase, deletePurchase } = useCompras();
-  const [stage, setStage] = useState("");
+  const {
+    purchases, suppliers, obras, isLoading, supplierName, projectName, etapaNome,
+    itemsOf, documentsOf, historyOf, invoiceOf, markAsPaid, setStatus, linkStage, duplicatePurchase, deletePurchase, addDocument, openFile,
+  } = useCompras();
   const [invoiceOpen, setInvoiceOpen] = useState(false);
+  const [docType, setDocType] = useState<PurchaseDocumentType>("Comprovante de pagamento");
+  const [busy, setBusy] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
 
   const purchase = purchases.find((p) => p.id === compraId);
+  const run = async (fn: () => Promise<unknown>, ok?: string) => {
+    setBusy(true);
+    try {
+      await fn();
+      if (ok) toast.success(ok);
+      return true;
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Não foi possível salvar.");
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  };
 
   if (!purchase) {
     return (
       <div className="py-20 text-center">
-        <p className="text-sm text-muted-foreground">Compra não encontrada.</p>
+        <p className="text-sm text-muted-foreground">{isLoading ? "Carregando..." : "Compra não encontrada."}</p>
         <Link to="/compras-notas" className="mt-3 inline-flex text-sm font-medium text-primary hover:underline">Voltar ao arquivo</Link>
       </div>
     );
@@ -50,6 +70,7 @@ function Page() {
   const invoice = invoiceOf(purchase.id);
   const subtotal = items.reduce((s, i) => s + i.totalPrice, 0);
   const supplier = suppliers.find((s) => s.id === purchase.supplierId);
+  const etapas = obras.find((o) => o.id === purchase.projectId)?.etapas ?? [];
 
   return (
     <div>
@@ -64,8 +85,8 @@ function Page() {
         actions={
           <>
             <Button variant="outline" className="rounded-xl" onClick={() => setInvoiceOpen(true)}><FilePlus2 /> Anexar nota</Button>
-            {purchase.status !== "Pago" && (
-              <Button className="rounded-xl" onClick={() => { markAsPaid(purchase.id); toast.success("Pagamento confirmado."); }}>
+            {purchase.status !== "Pago" && purchase.status !== "Cancelada" && (
+              <Button className="rounded-xl" disabled={busy} onClick={() => run(() => markAsPaid(purchase.id), "Pagamento confirmado.")}>
                 <BadgeCheck /> Marcar como pago
               </Button>
             )}
@@ -80,6 +101,10 @@ function Page() {
               <div className="mb-4 flex flex-wrap items-center gap-2">
                 <PurchaseStatusBadge status={purchase.status} />
                 <span className="text-xs text-muted-foreground">{categoryName(purchase.categoryId)} · {sectorName(purchase.sectorId)}</span>
+                <Select value={purchase.status} onValueChange={(v) => run(() => setStatus(purchase.id, v as PurchaseStatus), "Status atualizado.")} disabled={busy}>
+                  <SelectTrigger className="ml-auto h-8 w-48 rounded-lg text-xs" aria-label="Alterar status"><SelectValue /></SelectTrigger>
+                  <SelectContent>{purchaseStatuses.map((s) => <SelectItem key={s} value={s}>{s}</SelectItem>)}</SelectContent>
+                </Select>
               </div>
               <div className="overflow-x-auto rounded-2xl border border-line">
                 <table className="w-full min-w-[560px] text-sm">
@@ -123,6 +148,25 @@ function Page() {
             <div className="surface p-5">
               <p className="mb-3 text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">Documentos relacionados</p>
               {documents.length === 0 && <p className="text-sm text-muted-foreground">Nenhum documento anexado a esta compra.</p>}
+              <div className="mb-3 flex flex-wrap gap-2">
+                <Select value={docType} onValueChange={(v) => setDocType(v as PurchaseDocumentType)}>
+                  <SelectTrigger className="h-9 w-56 rounded-xl text-xs" aria-label="Tipo de documento"><SelectValue /></SelectTrigger>
+                  <SelectContent>{purchaseDocumentTypes.map((t) => <SelectItem key={t} value={t}>{t}</SelectItem>)}</SelectContent>
+                </Select>
+                <label className={`inline-flex h-9 cursor-pointer items-center gap-2 rounded-xl border border-line px-3 text-xs font-medium transition-colors hover:bg-concrete ${busy ? "pointer-events-none opacity-50" : ""}`}>
+                  <Paperclip className="size-3.5" /> Anexar documento
+                  <input
+                    type="file"
+                    className="hidden"
+                    accept=".pdf,.xml,.jpg,.jpeg,.png"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      e.target.value = "";
+                      if (f) void run(() => addDocument(purchase.id, docType, f), "Documento anexado.");
+                    }}
+                  />
+                </label>
+              </div>
               <ul className="space-y-2">
                 {documents.map((d) => (
                   <li key={d.id} className="flex items-center justify-between gap-3 rounded-xl border border-line p-3">
@@ -133,10 +177,14 @@ function Page() {
                         <span className="block text-xs text-muted-foreground">{d.type} · {d.size} · {d.uploadedBy} em {d.uploadedAt}</span>
                       </span>
                     </span>
-                    {d.fileUrl && (
-                      <a href={d.fileUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 whitespace-nowrap text-xs font-medium text-primary hover:underline">
+                    {d.filePath && (
+                      <button
+                        type="button"
+                        onClick={() => openFile(d.filePath!).catch((e: unknown) => toast.error(e instanceof Error ? e.message : "Não foi possível abrir."))}
+                        className="inline-flex items-center gap-1 whitespace-nowrap text-xs font-medium text-primary hover:underline"
+                      >
                         <Download className="size-3.5" /> Abrir
-                      </a>
+                      </button>
                     )}
                   </li>
                 ))}
@@ -169,12 +217,12 @@ function Page() {
                   ["Setor", sectorName(purchase.sectorId)],
                   ["Categoria", categoryName(purchase.categoryId)],
                   ["Fornecedor", supplierName(purchase.supplierId)],
-                  ["CNPJ", supplier?.cnpj ?? "—"],
+                  ["CNPJ", supplier?.cnpj || "—"],
                   ["Nota fiscal", purchase.invoiceNumber ?? "Sem nota"],
                   ["Pedido", purchase.orderNumber ?? "—"],
                   ["Pagamento", purchase.paymentMethod],
                   ["Centro de custo", costCenterLabel(purchase.costCenterId)],
-                  ["Etapa", purchase.etapaNome ?? "Não vinculada"],
+                  ["Etapa", etapaNome(purchase.etapaId) ?? "Não vinculada"],
                   ["Registrado por", purchase.createdBy],
                 ].map(([k, v]) => (
                   <div key={k} className="flex items-start justify-between gap-3 py-2">
@@ -190,47 +238,39 @@ function Page() {
           <Reveal delay={0.1}>
             <div className="surface space-y-3 p-5">
               <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">Ações rápidas</p>
-              <div className="flex gap-2">
-                <Input value={stage} onChange={(e) => setStage(e.target.value)} placeholder="Vincular a uma etapa" className="h-10 rounded-xl" aria-label="Etapa da obra" />
-                <Button
-                  variant="outline"
-                  className="rounded-xl"
-                  onClick={() => {
-                    if (!stage.trim()) {
-                      toast.error("Informe o nome da etapa.");
-                      return;
-                    }
-                    linkStage(purchase.id, stage.trim());
-                    toast.success("Compra vinculada à etapa.", { description: stage.trim() });
-                    setStage("");
-                  }}
-                  aria-label="Vincular etapa"
-                >
-                  <Link2 />
-                </Button>
-              </div>
+              <Select
+                value={purchase.etapaId ?? "nenhuma"}
+                disabled={busy}
+                onValueChange={(v) => run(() => linkStage(purchase.id, v === "nenhuma" ? null : v), v === "nenhuma" ? "Compra desvinculada da etapa." : "Compra vinculada à etapa.")}
+              >
+                <SelectTrigger className="h-10 rounded-xl" aria-label="Etapa da obra"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="nenhuma">{etapas.length ? "Não vinculada a etapa" : "A obra não tem etapas"}</SelectItem>
+                  {etapas.map((e) => <SelectItem key={e.id} value={e.id}>{e.nome}</SelectItem>)}
+                </SelectContent>
+              </Select>
               <Button
                 variant="outline"
                 className="w-full rounded-xl"
-                onClick={() => {
-                  const copy = duplicatePurchase(purchase.id);
-                  if (copy) {
-                    toast.success("Compra duplicada.", { description: copy.code });
-                    void navigate({ to: "/compras-notas/compra/$compraId", params: { compraId: copy.id } });
+                disabled={busy}
+                onClick={async () => {
+                  setBusy(true);
+                  try {
+                    const copy = await duplicatePurchase(purchase.id);
+                    if (copy) {
+                      toast.success("Compra duplicada.", { description: copy.code });
+                      void navigate({ to: "/compras-notas/compra/$compraId", params: { compraId: copy.id } });
+                    }
+                  } catch (e) {
+                    toast.error(e instanceof Error ? e.message : "Não foi possível duplicar.");
+                  } finally {
+                    setBusy(false);
                   }
                 }}
               >
                 <Copy /> Duplicar compra
               </Button>
-              <Button
-                variant="outline"
-                className="w-full rounded-xl text-primary"
-                onClick={() => {
-                  deletePurchase(purchase.id);
-                  toast.success("Compra excluída do arquivo.");
-                  void navigate({ to: "/compras-notas" });
-                }}
-              >
+              <Button variant="outline" className="w-full rounded-xl text-primary" disabled={busy} onClick={() => setConfirmDelete(true)}>
                 <Trash2 /> Excluir compra
               </Button>
               {invoice && (
@@ -244,6 +284,27 @@ function Page() {
       </div>
 
       <NewInvoiceSheet open={invoiceOpen} onOpenChange={setInvoiceOpen} defaultProjectId={purchase.projectId} purchaseId={purchase.id} />
+      <AlertDialog open={confirmDelete} onOpenChange={setConfirmDelete}>
+        <AlertDialogContent className="rounded-2xl">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Excluir a compra {purchase.code}?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Itens, histórico e anexos da compra serão apagados. Notas fiscais vinculadas continuam no arquivo, sem vínculo. Esta ação não pode ser desfeita.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel className="rounded-xl">Cancelar</AlertDialogCancel>
+            <AlertDialogAction
+              className="rounded-xl"
+              onClick={async () => {
+                if (await run(() => deletePurchase(purchase.id), "Compra excluída do arquivo.")) void navigate({ to: "/compras-notas" });
+              }}
+            >
+              Excluir
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

@@ -24,6 +24,13 @@ Também confere se o arquivo único está atualizado e se a trava recusa um banc
 
 Depois de aplicar, as ferramentas de migração (`supabase db push`, `drizzle-kit migrate`) não sabem que essas migrações já rodaram. Não as use neste banco sem antes registrar o histórico. Se rodarem, o primeiro comando falha, porque os objetos já existem, e nada é reaplicado.
 
+## 1.1 Compras e notas fiscais (`0003_compras.sql`)
+
+Aplique **uma vez**, depois do arquivo único, pelo SQL Editor ou por `psql "$URL_DO_BANCO_NOVO" -v ON_ERROR_STOP=1 -f db/banco-novo/0003_compras.sql`.
+Cria `fornecedores`, `compras` (código `CMP-00001` automático), `compra_itens`, `notas_fiscais`, `compra_documentos`, `compra_historico` e o bucket privado `compras-docs`.
+Só a equipe ativa (admin ou compras) lê e grava; anon não acessa nada; obra com compras não pode ser apagada.
+Roda numa transação com trava (recusa banco sem a 0001 e segunda aplicação) e autoverificação. `bun run test:banco-novo` também a testa.
+
 ## 2. Configuração do Supabase Auth
 
 - **Authentication → Sign In / Providers → desligar "Allow new users to sign up".** O app não tem cadastro público: as contas são criadas pelo admin em Configurações → Usuários (`src/lib/equipe.functions.ts`, com a service role).

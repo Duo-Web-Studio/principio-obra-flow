@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -6,9 +6,11 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { comprasProjects, costCenters, purchaseCategories, sectors, suppliers } from "@/data/compras-mock";
+import { costCenters, purchaseCategories, sectors } from "@/lib/compras-config";
 import { formatBRL } from "@/data/mock";
 import { useCompras } from "@/lib/compras-store";
+import { todayISO } from "@/lib/obras-api";
+import { SupplierField } from "./SupplierField";
 import { paymentMethods, purchaseStatuses, type PaymentMethod, type PurchaseStatus } from "@/types/compras";
 
 interface ItemRow { description: string; quantity: string; unit: string; unitPrice: string }
@@ -26,28 +28,52 @@ export function NewPurchaseSheet({
   open,
   onOpenChange,
   defaultProjectId,
+  initial,
+  onCreated,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   defaultProjectId?: string;
+  /** Pré-preenchimento (ex.: "Planejar compra" a partir do serviço). */
+  initial?: { etapaId?: string; description?: string; status?: PurchaseStatus; items?: { description: string; quantity: number; unit: string }[] };
+  onCreated?: (purchaseId: string) => void;
 }) {
-  const { addPurchase } = useCompras();
-  const [projectId, setProjectId] = useState(defaultProjectId ?? comprasProjects[0]!.id);
+  const { addPurchase, projects, obras } = useCompras();
+  const [projectId, setProjectId] = useState(defaultProjectId ?? "");
   const [sectorId, setSectorId] = useState(sectors[0]!.id);
   const [categoryId, setCategoryId] = useState(purchaseCategories[0]!.id);
-  const [supplierId, setSupplierId] = useState(suppliers[0]!.id);
+  const [supplierId, setSupplierId] = useState("");
   const [description, setDescription] = useState("");
-  const [purchaseDate, setPurchaseDate] = useState("2026-12-02");
+  const [purchaseDate, setPurchaseDate] = useState(todayISO());
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("Pix");
   const [status, setStatus] = useState<PurchaseStatus>("Comprada");
   const [invoiceNumber, setInvoiceNumber] = useState("");
   const [costCenterId, setCostCenterId] = useState("nenhum");
-  const [etapaNome, setEtapaNome] = useState("");
+  const [etapaId, setEtapaId] = useState("nenhuma");
   const [notes, setNotes] = useState("");
   const [discount, setDiscount] = useState("0");
   const [freight, setFreight] = useState("0");
   const [otherCosts, setOtherCosts] = useState("0");
   const [items, setItems] = useState<ItemRow[]>([{ ...emptyItem }]);
+  const [saving, setSaving] = useState(false);
+
+  // Pré-preenchimento só ao abrir (o objeto `initial` pode mudar a cada render do chamador).
+  const initialRef = useRef(initial);
+  initialRef.current = initial;
+  useEffect(() => {
+    if (!open) return;
+    if (defaultProjectId) setProjectId(defaultProjectId);
+    const initial = initialRef.current;
+    if (!initial) return;
+    if (initial.etapaId) setEtapaId(initial.etapaId);
+    if (initial.description) setDescription(initial.description);
+    if (initial.status) setStatus(initial.status);
+    if (initial.items?.length) setItems(initial.items.map((i) => ({ description: i.description, quantity: String(i.quantity), unit: i.unit || "un", unitPrice: "0" })));
+  }, [open, defaultProjectId]);
+  useEffect(() => {
+    if (!projectId && projects[0]) setProjectId(projects[0].id);
+  }, [projectId, projects]);
+  const etapasDaObra = obras.find((o) => o.id === projectId)?.etapas ?? [];
 
   const num = (v: string) => Number(v.replace(",", ".")) || 0;
   const subtotal = items.reduce((s, i) => s + num(i.quantity) * num(i.unitPrice), 0);
@@ -56,13 +82,23 @@ export function NewPurchaseSheet({
   const updateItem = (idx: number, patch: Partial<ItemRow>) =>
     setItems((prev) => prev.map((it, i) => (i === idx ? { ...it, ...patch } : it)));
 
-  const submit = () => {
+  const submit = async () => {
     const validItems = items.filter((i) => i.description.trim());
     if (!description.trim() || validItems.length === 0) {
       toast.error("Preencha a descrição da compra e ao menos um item.");
       return;
     }
-    const purchase = addPurchase({
+    if (!projectId || !supplierId) {
+      toast.error("Selecione a obra e o fornecedor.");
+      return;
+    }
+    if (validItems.some((i) => num(i.quantity) <= 0)) {
+      toast.error("A quantidade de cada item deve ser maior que zero.");
+      return;
+    }
+    setSaving(true);
+    try {
+    const purchase = await addPurchase({
       projectId,
       sectorId,
       categoryId,
@@ -73,7 +109,7 @@ export function NewPurchaseSheet({
       status,
       ...(invoiceNumber.trim() ? { invoiceNumber: invoiceNumber.trim() } : {}),
       ...(costCenterId !== "nenhum" ? { costCenterId } : {}),
-      ...(etapaNome.trim() ? { etapaNome: etapaNome.trim() } : {}),
+      ...(etapaId !== "nenhuma" ? { etapaId } : {}),
       ...(notes.trim() ? { notes: notes.trim() } : {}),
       discount: num(discount),
       freight: num(freight),
@@ -90,6 +126,13 @@ export function NewPurchaseSheet({
     setDescription("");
     setItems([{ ...emptyItem }]);
     setInvoiceNumber("");
+    setEtapaId("nenhuma");
+    onCreated?.(purchase.id);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Não foi possível registrar a compra.");
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -103,16 +146,13 @@ export function NewPurchaseSheet({
         <div className="mt-6 space-y-5">
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Obra">
-              <Select value={projectId} onValueChange={setProjectId}>
-                <SelectTrigger className="h-10 rounded-xl"><SelectValue /></SelectTrigger>
-                <SelectContent>{comprasProjects.map((p) => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}</SelectContent>
+              <Select value={projectId} onValueChange={(v) => { setProjectId(v); setEtapaId("nenhuma"); }}>
+                <SelectTrigger className="h-10 rounded-xl"><SelectValue placeholder={projects.length ? "Selecione" : "Cadastre uma obra"} /></SelectTrigger>
+                <SelectContent>{projects.map((p) => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}</SelectContent>
               </Select>
             </Field>
             <Field label="Fornecedor">
-              <Select value={supplierId} onValueChange={setSupplierId}>
-                <SelectTrigger className="h-10 rounded-xl"><SelectValue /></SelectTrigger>
-                <SelectContent>{suppliers.map((s) => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}</SelectContent>
-              </Select>
+              <SupplierField value={supplierId} onChange={setSupplierId} />
             </Field>
             <Field label="Setor">
               <Select value={sectorId} onValueChange={setSectorId}>
@@ -154,7 +194,13 @@ export function NewPurchaseSheet({
               <Input value={invoiceNumber} onChange={(e) => setInvoiceNumber(e.target.value)} placeholder="NF 038450" className="h-10 rounded-xl" />
             </Field>
             <Field label="Etapa da obra (opcional)">
-              <Input value={etapaNome} onChange={(e) => setEtapaNome(e.target.value)} placeholder="Execução de alvenaria" className="h-10 rounded-xl" />
+              <Select value={etapaId} onValueChange={setEtapaId}>
+                <SelectTrigger className="h-10 rounded-xl"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="nenhuma">Não vincular</SelectItem>
+                  {etapasDaObra.map((e) => <SelectItem key={e.id} value={e.id}>{e.nome}</SelectItem>)}
+                </SelectContent>
+              </Select>
             </Field>
           </div>
 
@@ -208,7 +254,7 @@ export function NewPurchaseSheet({
             </div>
           </div>
 
-          <Button className="w-full rounded-xl" onClick={submit}>Salvar compra</Button>
+          <Button className="w-full rounded-xl" onClick={submit} disabled={saving}>{saving ? "Salvando..." : "Salvar compra"}</Button>
         </div>
       </SheetContent>
     </Sheet>

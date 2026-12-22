@@ -1,12 +1,14 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { UploadCloud } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { comprasProjects, purchaseCategories, sectors, suppliers } from "@/data/compras-mock";
+import { purchaseCategories, sectors } from "@/lib/compras-config";
 import { useCompras } from "@/lib/compras-store";
+import { todayISO } from "@/lib/obras-api";
+import { SupplierField } from "./SupplierField";
 
 const Field = ({ label, children }: { label: string; children: React.ReactNode }) => (
   <label className="block">
@@ -26,37 +28,67 @@ export function NewInvoiceSheet({
   defaultProjectId?: string;
   purchaseId?: string;
 }) {
-  const { addInvoice } = useCompras();
-  const [projectId, setProjectId] = useState(defaultProjectId ?? comprasProjects[0]!.id);
+  const { addInvoice, projects, purchases } = useCompras();
+  const [projectId, setProjectId] = useState(defaultProjectId ?? "");
   const [sectorId, setSectorId] = useState(sectors[0]!.id);
   const [categoryId, setCategoryId] = useState(purchaseCategories[0]!.id);
-  const [supplierId, setSupplierId] = useState(suppliers[0]!.id);
+  const [supplierId, setSupplierId] = useState("");
   const [invoiceNumber, setInvoiceNumber] = useState("");
-  const [issueDate, setIssueDate] = useState("2026-12-02");
+  const [issueDate, setIssueDate] = useState(todayISO());
   const [value, setValue] = useState("");
-  const [fileName, setFileName] = useState("");
+  const [file, setFile] = useState<File | null>(null);
+  const [saving, setSaving] = useState(false);
 
-  const submit = () => {
-    if (!invoiceNumber.trim() || !value.trim()) {
+  // Nota de uma compra: herda obra, setor, categoria, fornecedor e valor da compra.
+  const compra = purchaseId ? purchases.find((p) => p.id === purchaseId) : undefined;
+  useEffect(() => {
+    if (!open) return;
+    if (compra) {
+      setProjectId(compra.projectId);
+      setSectorId(compra.sectorId);
+      setCategoryId(compra.categoryId);
+      setSupplierId(compra.supplierId);
+      setValue(String(compra.totalValue));
+      if (compra.invoiceNumber) setInvoiceNumber(compra.invoiceNumber);
+    } else if (defaultProjectId) setProjectId(defaultProjectId);
+  }, [open, compra, defaultProjectId]);
+  useEffect(() => {
+    if (!projectId && projects[0]) setProjectId(projects[0].id);
+  }, [projectId, projects]);
+
+  const submit = async () => {
+    const valor = Number(value.replace(/\./g, "").replace(",", "."));
+    if (!invoiceNumber.trim() || !value.trim() || !Number.isFinite(valor) || valor < 0) {
       toast.error("Informe o número e o valor da nota fiscal.");
       return;
     }
-    addInvoice({
-      projectId,
-      sectorId,
-      categoryId,
-      supplierId,
-      invoiceNumber: invoiceNumber.trim(),
-      issueDate,
-      value: Number(value.replace(",", ".")) || 0,
-      fileName: fileName || `${invoiceNumber.trim().replace(/ /g, "_")}.pdf`,
-      ...(purchaseId ? { purchaseId } : {}),
-    });
-    toast.success("Nota fiscal arquivada.", { description: invoiceNumber.trim() });
-    onOpenChange(false);
-    setInvoiceNumber("");
-    setValue("");
-    setFileName("");
+    if (!projectId || !supplierId) {
+      toast.error("Selecione a obra e o fornecedor.");
+      return;
+    }
+    setSaving(true);
+    try {
+      await addInvoice({
+        projectId,
+        sectorId,
+        categoryId,
+        supplierId,
+        invoiceNumber: invoiceNumber.trim(),
+        issueDate,
+        value: valor,
+        file,
+        ...(purchaseId ? { purchaseId } : {}),
+      });
+      toast.success("Nota fiscal arquivada.", { description: invoiceNumber.trim() });
+      onOpenChange(false);
+      setInvoiceNumber("");
+      setValue("");
+      setFile(null);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Não foi possível arquivar a nota.");
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -70,13 +102,13 @@ export function NewInvoiceSheet({
         <div className="mt-6 space-y-4">
           <label className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-border bg-concrete/40 px-6 py-10 text-center transition-colors hover:border-primary/50 hover:bg-primary/[0.04]">
             <UploadCloud className="size-7 text-primary" />
-            <span className="text-sm font-medium">{fileName || "Arraste o arquivo ou clique para selecionar"}</span>
+            <span className="text-sm font-medium">{file?.name || "Clique para selecionar o arquivo"}</span>
             <span className="text-xs text-muted-foreground">PDF, XML, JPG ou PNG</span>
             <input
               type="file"
               className="hidden"
               accept=".pdf,.xml,.jpg,.jpeg,.png"
-              onChange={(e) => setFileName(e.target.files?.[0]?.name ?? "")}
+              onChange={(e) => setFile(e.target.files?.[0] ?? null)}
             />
           </label>
 
@@ -91,15 +123,12 @@ export function NewInvoiceSheet({
               <Input value={value} onChange={(e) => setValue(e.target.value)} placeholder="12500" className="h-10 rounded-xl" />
             </Field>
             <Field label="Fornecedor">
-              <Select value={supplierId} onValueChange={setSupplierId}>
-                <SelectTrigger className="h-10 rounded-xl"><SelectValue /></SelectTrigger>
-                <SelectContent>{suppliers.map((s) => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}</SelectContent>
-              </Select>
+              <SupplierField value={supplierId} onChange={setSupplierId} />
             </Field>
             <Field label="Obra">
               <Select value={projectId} onValueChange={setProjectId}>
-                <SelectTrigger className="h-10 rounded-xl"><SelectValue /></SelectTrigger>
-                <SelectContent>{comprasProjects.map((p) => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}</SelectContent>
+                <SelectTrigger className="h-10 rounded-xl"><SelectValue placeholder={projects.length ? "Selecione" : "Cadastre uma obra"} /></SelectTrigger>
+                <SelectContent>{projects.map((p) => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}</SelectContent>
               </Select>
             </Field>
             <Field label="Setor">
@@ -116,7 +145,7 @@ export function NewInvoiceSheet({
             </Field>
           </div>
 
-          <Button className="w-full rounded-xl" onClick={submit}>Arquivar nota fiscal</Button>
+          <Button className="w-full rounded-xl" onClick={submit} disabled={saving}>{saving ? "Enviando..." : "Arquivar nota fiscal"}</Button>
         </div>
       </SheetContent>
     </Sheet>

@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowLeft, FileText, Plus, ShoppingBag } from "lucide-react";
+import { ArrowLeft, FilePlus2, FileText, Plus, ShoppingBag } from "lucide-react";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -10,8 +10,13 @@ import { applyFilters, ComprasFilters, emptyFilters, type FiltersState } from "@
 import { PurchaseTable } from "@/components/compras/PurchaseTable";
 import { InvoiceTable } from "@/components/compras/InvoiceTable";
 import { NewPurchaseSheet } from "@/components/compras/NewPurchaseSheet";
+import { NewInvoiceSheet } from "@/components/compras/NewInvoiceSheet";
+import { InvoiceFileActions } from "@/components/compras/InvoiceTable";
+import { PurchaseStatusBadge } from "@/components/compras/PurchaseStatusBadge";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { useCompras } from "@/lib/compras-store";
-import { comprasProjects, sectors, supplierName } from "@/data/compras-mock";
+import { formatDate, sectorName, sectors } from "@/lib/compras-config";
+import type { Invoice } from "@/types/compras";
 import { formatBRL } from "@/data/mock";
 
 export const Route = createFileRoute("/_authenticated/compras-notas/obra/$obraId")({
@@ -30,11 +35,13 @@ export const Route = createFileRoute("/_authenticated/compras-notas/obra/$obraId
 
 function Page() {
   const { obraId } = Route.useParams();
-  const { purchases, invoices } = useCompras();
+  const { purchases, invoices, projects, supplierName, isLoading } = useCompras();
   const [filters, setFilters] = useState<FiltersState>(emptyFilters);
   const [newPurchase, setNewPurchase] = useState(false);
+  const [newInvoice, setNewInvoice] = useState(false);
+  const [openInvoice, setOpenInvoice] = useState<Invoice | null>(null);
 
-  const project = comprasProjects.find((p) => p.id === obraId);
+  const project = projects.find((p) => p.id === obraId);
   const projectPurchases = useMemo(() => purchases.filter((p) => p.projectId === obraId), [obraId, purchases]);
   const projectInvoices = useMemo(() => invoices.filter((i) => i.projectId === obraId), [invoices, obraId]);
 
@@ -44,7 +51,7 @@ function Page() {
   if (!project) {
     return (
       <div className="py-20 text-center">
-        <p className="text-sm text-muted-foreground">Obra não encontrada.</p>
+        <p className="text-sm text-muted-foreground">{isLoading ? "Carregando..." : "Obra não encontrada."}</p>
         <Link to="/compras-notas" className="mt-3 inline-flex text-sm font-medium text-primary hover:underline">Voltar ao arquivo</Link>
       </div>
     );
@@ -69,7 +76,12 @@ function Page() {
         eyebrow="Arquivo da obra"
         title={project.name}
         description={`${project.client} · ${project.city}`}
-        actions={<Button className="w-full rounded-xl sm:w-auto" onClick={() => setNewPurchase(true)}><Plus /> Nova compra</Button>}
+        actions={
+          <>
+            <Button variant="outline" className="w-full rounded-xl sm:w-auto" onClick={() => setNewInvoice(true)}><FilePlus2 /> Arquivar nota</Button>
+            <Button className="w-full rounded-xl sm:w-auto" onClick={() => setNewPurchase(true)}><Plus /> Nova compra</Button>
+          </>
+        }
       />
 
       <div className="mb-6 grid gap-3 sm:grid-cols-3">
@@ -81,6 +93,7 @@ function Page() {
       <Reveal>
         <div className="mb-6">
           <p className="mb-3 text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">Setores da obra</p>
+          {sectorRows.length === 0 && <p className="text-sm text-muted-foreground">Nenhuma compra registrada nesta obra.</p>}
           <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
             {sectorRows.map((row) => (
               <Link
@@ -111,11 +124,34 @@ function Page() {
         </TabsContent>
         <TabsContent value="notas" className="mt-5">
           <ComprasFilters value={filters} onChange={setFilters} hideProject showStatus={false} />
-          <InvoiceTable invoices={filteredInvoices} onOpen={() => undefined} />
+          <InvoiceTable invoices={filteredInvoices} onOpen={setOpenInvoice} />
         </TabsContent>
       </Tabs>
 
       <NewPurchaseSheet open={newPurchase} onOpenChange={setNewPurchase} defaultProjectId={obraId} />
+      <NewInvoiceSheet open={newInvoice} onOpenChange={setNewInvoice} defaultProjectId={obraId} />
+      <Sheet open={!!openInvoice} onOpenChange={(o) => !o && setOpenInvoice(null)}>
+        <SheetContent className="w-full overflow-y-auto sm:max-w-lg">
+          {openInvoice && (
+            <>
+              <SheetHeader>
+                <div className="flex items-center gap-2">
+                  <PurchaseStatusBadge status={openInvoice.status} />
+                  <span className="text-xs text-muted-foreground">Emitida em {formatDate(openInvoice.issueDate)}</span>
+                </div>
+                <SheetTitle className="font-display text-2xl">{openInvoice.invoiceNumber}</SheetTitle>
+                <SheetDescription>{supplierName(openInvoice.supplierId)} · {sectorName(openInvoice.sectorId)} · {formatBRL(openInvoice.value)}</SheetDescription>
+              </SheetHeader>
+              <div className="mt-6"><InvoiceFileActions invoice={openInvoice} /></div>
+              {openInvoice.purchaseId && (
+                <Link to="/compras-notas/compra/$compraId" params={{ compraId: openInvoice.purchaseId }} className="mt-4 inline-flex text-sm font-medium text-primary hover:underline">
+                  Ver compra vinculada
+                </Link>
+              )}
+            </>
+          )}
+        </SheetContent>
+      </Sheet>
     </div>
   );
 }

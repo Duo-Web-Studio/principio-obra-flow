@@ -6,7 +6,7 @@ import { StatCard } from "@/components/shared/StatCard";
 import { applyFilters, ComprasFilters, emptyFilters, type FiltersState } from "@/components/compras/ComprasFilters";
 import { PurchaseTable } from "@/components/compras/PurchaseTable";
 import { useCompras } from "@/lib/compras-store";
-import { comprasProjects, sectorName, supplierName } from "@/data/compras-mock";
+import { sectorName } from "@/lib/compras-config";
 import { formatBRL } from "@/data/mock";
 
 export const Route = createFileRoute("/_authenticated/compras-notas/obra/$obraId_/setor/$setorId")({
@@ -25,10 +25,10 @@ export const Route = createFileRoute("/_authenticated/compras-notas/obra/$obraId
 
 function Page() {
   const { obraId, setorId } = Route.useParams();
-  const { purchases } = useCompras();
+  const { purchases, projects, supplierName } = useCompras();
   const [filters, setFilters] = useState<FiltersState>(emptyFilters);
 
-  const project = comprasProjects.find((p) => p.id === obraId);
+  const project = projects.find((p) => p.id === obraId);
   const rows = purchases.filter((p) => p.projectId === obraId && p.sectorId === setorId);
   const filtered = applyFilters(rows, filters, (p) => `${p.code} ${p.description} ${supplierName(p.supplierId)}`, (p) => p.status);
   const total = rows.reduce((s, p) => s + (p.status === "Cancelada" ? 0 : p.totalValue), 0);

@@ -52,7 +52,7 @@ export function Header() {
         className="hidden h-9 w-72 items-center gap-2 rounded-xl border border-line bg-card px-3 text-sm text-muted-foreground transition-colors hover:border-border sm:flex lg:w-80"
       >
         <Search className="size-4" />
-        <span className="flex-1 truncate text-left">Buscar etapa, serviço, material ou compra...</span>
+        <span className="flex-1 truncate text-left">Buscar obra, etapa, serviço ou compra...</span>
         <kbd className="rounded-md border border-line bg-concrete px-1.5 py-0.5 font-sans text-[10px] font-medium">⌘K</kbd>
       </button>
       <button onClick={() => setSearchOpen(true)} className="grid size-9 place-items-center rounded-xl border border-line bg-card sm:hidden" aria-label="Buscar">

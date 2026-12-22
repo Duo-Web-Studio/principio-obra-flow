@@ -1,10 +1,13 @@
 import { Download, Eye, FileText } from "lucide-react";
-import { categoryName, formatDate, projectName, sectorName, supplierName } from "@/data/compras-mock";
+import { toast } from "sonner";
+import { categoryName, formatDate, sectorName } from "@/lib/compras-config";
+import { useCompras } from "@/lib/compras-store";
 import { formatBRL } from "@/data/mock";
 import type { Invoice } from "@/types/compras";
 import { PurchaseStatusBadge } from "./PurchaseStatusBadge";
 
 export function InvoiceTable({ invoices, onOpen }: { invoices: Invoice[]; onOpen: (invoice: Invoice) => void }) {
+  const { projectName, supplierName } = useCompras();
   if (invoices.length === 0) {
     return (
       <div className="rounded-2xl border border-dashed border-border py-12 text-center text-sm text-muted-foreground">
@@ -76,15 +79,15 @@ export function InvoiceTable({ invoices, onOpen }: { invoices: Invoice[]; onOpen
 }
 
 export function InvoiceFileActions({ invoice }: { invoice: Invoice }) {
-  if (!invoice.fileUrl) return null;
+  const { openFile } = useCompras();
+  if (!invoice.filePath) return <p className="text-xs text-muted-foreground">Nenhum arquivo anexado a esta nota.</p>;
+  const path = invoice.filePath;
+  const abrir = (download?: string) => openFile(path, download).catch((e: unknown) => toast.error(e instanceof Error ? e.message : "Não foi possível abrir o arquivo."));
+  const cls = "inline-flex h-9 items-center gap-2 rounded-xl border border-line px-3 text-xs font-medium transition-colors hover:bg-concrete";
   return (
     <div className="flex flex-wrap gap-2">
-      <a href={invoice.fileUrl} target="_blank" rel="noreferrer" className="inline-flex h-9 items-center gap-2 rounded-xl border border-line px-3 text-xs font-medium transition-colors hover:bg-concrete">
-        <Eye className="size-3.5" /> Abrir em nova aba
-      </a>
-      <a href={invoice.fileUrl} download={invoice.fileName} className="inline-flex h-9 items-center gap-2 rounded-xl border border-line px-3 text-xs font-medium transition-colors hover:bg-concrete">
-        <Download className="size-3.5" /> Baixar
-      </a>
+      <button type="button" onClick={() => abrir()} className={cls}><Eye className="size-3.5" /> Abrir em nova aba</button>
+      <button type="button" onClick={() => abrir(invoice.fileName)} className={cls}><Download className="size-3.5" /> Baixar</button>
     </div>
   );
 }

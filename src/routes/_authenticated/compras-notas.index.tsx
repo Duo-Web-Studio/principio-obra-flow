@@ -1,7 +1,6 @@
 import { useMemo, useState } from "react";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { AlertTriangle, Building2, FilePlus2, FileText, Info, Plus, ReceiptText, ShoppingBag, TriangleAlert } from "lucide-react";
-import { toast } from "sonner";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -16,17 +15,7 @@ import { NewPurchaseSheet } from "@/components/compras/NewPurchaseSheet";
 import { NewInvoiceSheet } from "@/components/compras/NewInvoiceSheet";
 import { PurchaseStatusBadge } from "@/components/compras/PurchaseStatusBadge";
 import { useCompras } from "@/lib/compras-store";
-import {
-  categoryName,
-  comprasAlerts,
-  comprasProjects,
-  formatDate,
-  purchaseCategories,
-  sectorName,
-  sectors,
-  supplierName,
-  suppliers,
-} from "@/data/compras-mock";
+import { categoryName, formatDate, purchaseCategories, sectorName, sectors } from "@/lib/compras-config";
 import { formatBRL } from "@/data/mock";
 import type { Invoice } from "@/types/compras";
 
@@ -47,7 +36,8 @@ export const Route = createFileRoute("/_authenticated/compras-notas/")({
 const alertIcon = { danger: TriangleAlert, warning: AlertTriangle, info: Info } as const;
 
 function Page() {
-  const { purchases, invoices, pendencies, resolvePendency } = useCompras();
+  const navigate = useNavigate();
+  const { purchases, invoices, pendencies, alerts, projects, suppliers, supplierName, projectName, isLoading } = useCompras();
   const [filters, setFilters] = useState<FiltersState>(emptyFilters);
   const [newPurchase, setNewPurchase] = useState(false);
   const [newInvoice, setNewInvoice] = useState(false);
@@ -55,20 +45,20 @@ function Page() {
 
   const filteredPurchases = useMemo(
     () => applyFilters(purchases, filters, (p) => `${p.code} ${p.description} ${supplierName(p.supplierId)} ${p.invoiceNumber ?? ""}`, (p) => p.status),
-    [filters, purchases],
+    [filters, purchases, supplierName],
   );
   const filteredInvoices = useMemo(
     () => applyFilters(invoices, filters, (i) => `${i.invoiceNumber} ${supplierName(i.supplierId)} ${i.fileName}`),
-    [filters, invoices],
+    [filters, invoices, supplierName],
   );
 
   const total = purchases.reduce((s, p) => s + (p.status === "Cancelada" ? 0 : p.totalValue), 0);
   const openPendencies = pendencies.filter((p) => p.status !== "Resolvida");
 
-  const byProject = comprasProjects.map((proj) => {
+  const byProject = projects.map((proj) => {
     const rows = purchases.filter((p) => p.projectId === proj.id && p.status !== "Cancelada");
     return { id: proj.id, label: proj.name, value: rows.reduce((s, p) => s + p.totalValue, 0), count: rows.length };
-  }).sort((a, b) => b.value - a.value);
+  }).filter((r) => r.count > 0).sort((a, b) => b.value - a.value);
 
   const bySector = sectors.map((s) => {
     const rows = purchases.filter((p) => p.sectorId === s.id && p.status !== "Cancelada");
@@ -83,7 +73,7 @@ function Page() {
   const supplierRows = suppliers.map((s) => {
     const rows = purchases.filter((p) => p.supplierId === s.id && p.status !== "Cancelada");
     return { supplier: s, count: rows.length, value: rows.reduce((acc, p) => acc + p.totalValue, 0) };
-  }).filter((r) => r.count > 0).sort((a, b) => b.value - a.value);
+  }).sort((a, b) => b.value - a.value || a.supplier.name.localeCompare(b.supplier.name));
 
   return (
     <div>
@@ -134,8 +124,9 @@ function Page() {
             <div className="grid gap-3 lg:grid-cols-2">
               <div className="surface min-w-0 p-5">
                 <p className="mb-3 text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">Alertas</p>
+                {alerts.length === 0 && <p className="text-sm text-muted-foreground">{isLoading ? "Carregando..." : "Nenhum alerta. Registre compras para acompanhar pendências."}</p>}
                 <ul className="space-y-2.5">
-                  {comprasAlerts.map((a) => {
+                  {alerts.map((a) => {
                     const Icon = alertIcon[a.tone];
                     return (
                       <li key={a.id} className="flex gap-3 rounded-xl border border-line p-3">
@@ -152,8 +143,9 @@ function Page() {
 
               <div className="surface min-w-0 p-5">
                 <p className="mb-3 text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">Obras</p>
+                {projects.length === 0 && <p className="text-sm text-muted-foreground">Nenhuma obra cadastrada.</p>}
                 <ul className="space-y-2">
-                  {comprasProjects.map((proj) => {
+                  {projects.map((proj) => {
                     const rows = purchases.filter((p) => p.projectId === proj.id);
                     const value = rows.reduce((s, p) => s + (p.status === "Cancelada" ? 0 : p.totalValue), 0);
                     return (
@@ -199,6 +191,11 @@ function Page() {
         </TabsContent>
 
         <TabsContent value="fornecedores" className="mt-5">
+          {supplierRows.length === 0 && (
+            <div className="rounded-2xl border border-dashed border-border py-12 text-center text-sm text-muted-foreground">
+              Nenhum fornecedor cadastrado. Cadastre pelo botão "+" ao lado do fornecedor em "Nova compra".
+            </div>
+          )}
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {supplierRows.map((row) => (
               <Link
@@ -208,7 +205,7 @@ function Page() {
                 className="surface surface-hover p-5"
               >
                 <p className="font-display text-lg font-bold leading-tight">{row.supplier.name}</p>
-                <p className="text-xs text-muted-foreground">CNPJ {row.supplier.cnpj}</p>
+                <p className="text-xs text-muted-foreground">{row.supplier.cnpj ? `CNPJ ${row.supplier.cnpj}` : "CNPJ não informado"}</p>
                 <div className="mt-4 flex items-end justify-between border-t border-line pt-3">
                   <span className="text-xs text-muted-foreground">{row.count} compras</span>
                   <span className="font-display text-xl font-bold tabular-nums">{formatBRL(row.value)}</span>
@@ -237,7 +234,7 @@ function Page() {
               <Button
                 variant="outline"
                 className="shrink-0 rounded-xl"
-                onClick={() => { resolvePendency(p.id); toast.success("Pendência resolvida.", { description: p.action }); }}
+                onClick={() => p.purchaseId && navigate({ to: "/compras-notas/compra/$compraId", params: { compraId: p.purchaseId } })}
               >
                 {p.action}
               </Button>
@@ -263,7 +260,7 @@ function Page() {
               </SheetHeader>
               <dl className="mt-6 divide-y divide-line rounded-2xl border border-line text-sm">
                 {[
-                  ["Obra", comprasProjects.find((p) => p.id === openInvoice.projectId)?.name ?? "—"],
+                  ["Obra", projectName(openInvoice.projectId)],
                   ["Setor", sectorName(openInvoice.sectorId)],
                   ["Categoria", categoryName(openInvoice.categoryId)],
                   ["Valor", formatBRL(openInvoice.value)],

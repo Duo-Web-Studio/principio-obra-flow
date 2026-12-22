@@ -7,7 +7,6 @@ import { Reveal } from "@/components/shared/Reveal";
 import { applyFilters, ComprasFilters, emptyFilters, type FiltersState } from "@/components/compras/ComprasFilters";
 import { PurchaseTable } from "@/components/compras/PurchaseTable";
 import { useCompras } from "@/lib/compras-store";
-import { projectName, suppliers } from "@/data/compras-mock";
 import { formatBRL } from "@/data/mock";
 
 export const Route = createFileRoute("/_authenticated/compras-notas/fornecedor/$fornecedorId")({
@@ -26,7 +25,7 @@ export const Route = createFileRoute("/_authenticated/compras-notas/fornecedor/$
 
 function Page() {
   const { fornecedorId } = Route.useParams();
-  const { purchases, invoices } = useCompras();
+  const { purchases, invoices, suppliers, projectName, isLoading } = useCompras();
   const [filters, setFilters] = useState<FiltersState>(emptyFilters);
 
   const supplier = suppliers.find((s) => s.id === fornecedorId);
@@ -38,7 +37,7 @@ function Page() {
   if (!supplier) {
     return (
       <div className="py-20 text-center">
-        <p className="text-sm text-muted-foreground">Fornecedor não encontrado.</p>
+        <p className="text-sm text-muted-foreground">{isLoading ? "Carregando..." : "Fornecedor não encontrado."}</p>
         <Link to="/compras-notas" className="mt-3 inline-flex text-sm font-medium text-primary hover:underline">Voltar ao arquivo</Link>
       </div>
     );
@@ -52,7 +51,7 @@ function Page() {
         <ArrowLeft className="size-4" /> Notas fiscais e compras
       </Link>
 
-      <PageHeader eyebrow="Fornecedor" title={supplier.name} description={`CNPJ ${supplier.cnpj}`} />
+      <PageHeader eyebrow="Fornecedor" title={supplier.name} description={supplier.cnpj ? `CNPJ ${supplier.cnpj}` : "CNPJ não informado"} />
 
       <div className="mb-6 grid gap-3 sm:grid-cols-3">
         <StatCard label="Total negociado" numericValue={total} format={(v) => formatBRL(v)} icon={<ShoppingBag className="size-4" />} tone="primary" />
@@ -62,8 +61,8 @@ function Page() {
 
       <Reveal>
         <div className="surface mb-6 grid gap-3 p-5 sm:grid-cols-2">
-          <p className="flex items-center gap-2 text-sm"><Phone className="size-4 text-muted-foreground" />{supplier.phone}</p>
-          <p className="flex items-center gap-2 text-sm"><Mail className="size-4 text-muted-foreground" />{supplier.email}</p>
+          <p className="flex items-center gap-2 text-sm"><Phone className="size-4 text-muted-foreground" />{supplier.phone || "—"}</p>
+          <p className="flex items-center gap-2 text-sm"><Mail className="size-4 text-muted-foreground" />{supplier.email || "—"}</p>
           <p className="text-sm text-muted-foreground sm:col-span-2">
             Obras atendidas: {projectsServed.map((id) => projectName(id)).join(" · ") || "—"}
           </p>

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { DndContext, PointerSensor, KeyboardSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
@@ -184,7 +185,7 @@ function StageRow({ etapa: e, materiais = [], canEdit, open, onToggle, onEdit, o
             {e.servicos.map((s) => (
               <div key={s.id} className="flex flex-wrap items-center gap-3 rounded-xl border border-line bg-card p-3">
                 <div className="min-w-0 flex-1 basis-48">
-                  <p className="truncate text-sm font-medium">{s.nome}{s.removidoRevisao && <span className="ml-2 rounded-md bg-destructive/10 px-1.5 py-0.5 text-[11px] text-destructive">Removido na revisão</span>}</p>
+                  <p className="truncate text-sm font-medium"><Link to="/obras/$id/etapas/$etapaId/$servicoId" params={{ id: e.obraId, etapaId: e.id, servicoId: s.id }} className="hover:text-primary hover:underline">{s.nome}</Link>{s.removidoRevisao && <span className="ml-2 rounded-md bg-destructive/10 px-1.5 py-0.5 text-[11px] text-destructive">Removido na revisão</span>}</p>
                   <p className="truncate text-xs text-muted-foreground">
                     {fmtDate(s.inicio)} — {fmtDate(s.fim)}{s.responsavel && ` · ${s.responsavel}`}{s.quantidade && ` · ${s.quantidade}`}
                   </p>

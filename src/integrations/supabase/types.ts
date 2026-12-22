@@ -453,6 +453,227 @@ export type Database = {
           },
         ]
       }
+      compra_documentos: {
+        Row: {
+          arquivo_path: string
+          compra_id: string | null
+          created_at: string
+          created_by: string | null
+          enviado_por_nome: string
+          id: string
+          nome: string
+          nota_id: string | null
+          tamanho: number
+          tipo: string
+        }
+        Insert: {
+          arquivo_path: string
+          compra_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          enviado_por_nome?: string
+          id?: string
+          nome: string
+          nota_id?: string | null
+          tamanho?: number
+          tipo: string
+        }
+        Update: {
+          arquivo_path?: string
+          compra_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          enviado_por_nome?: string
+          id?: string
+          nome?: string
+          nota_id?: string | null
+          tamanho?: number
+          tipo?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "compra_documentos_compra_id_fkey"
+            columns: ["compra_id"]
+            isOneToOne: false
+            referencedRelation: "compras"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "compra_documentos_nota_id_fkey"
+            columns: ["nota_id"]
+            isOneToOne: false
+            referencedRelation: "notas_fiscais"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      compra_historico: {
+        Row: {
+          compra_id: string
+          created_at: string
+          created_by: string | null
+          descricao: string
+          id: string
+          usuario_nome: string
+        }
+        Insert: {
+          compra_id: string
+          created_at?: string
+          created_by?: string | null
+          descricao: string
+          id?: string
+          usuario_nome?: string
+        }
+        Update: {
+          compra_id?: string
+          created_at?: string
+          created_by?: string | null
+          descricao?: string
+          id?: string
+          usuario_nome?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "compra_historico_compra_id_fkey"
+            columns: ["compra_id"]
+            isOneToOne: false
+            referencedRelation: "compras"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      compra_itens: {
+        Row: {
+          compra_id: string
+          descricao: string
+          id: string
+          ordem: number
+          preco_unitario: number
+          quantidade: number
+          unidade: string
+        }
+        Insert: {
+          compra_id: string
+          descricao: string
+          id?: string
+          ordem?: number
+          preco_unitario?: number
+          quantidade: number
+          unidade?: string
+        }
+        Update: {
+          compra_id?: string
+          descricao?: string
+          id?: string
+          ordem?: number
+          preco_unitario?: number
+          quantidade?: number
+          unidade?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "compra_itens_compra_id_fkey"
+            columns: ["compra_id"]
+            isOneToOne: false
+            referencedRelation: "compras"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      compras: {
+        Row: {
+          categoria: string
+          centro_custo: string | null
+          codigo: string
+          created_at: string
+          created_by: string | null
+          created_by_nome: string
+          data_compra: string
+          desconto: number
+          descricao: string
+          etapa_id: string | null
+          forma_pagamento: string
+          fornecedor_id: string
+          frete: number
+          id: string
+          numero_nota: string | null
+          numero_pedido: string | null
+          obra_id: string
+          observacoes: string
+          outros_custos: number
+          setor: string
+          status: string
+        }
+        Insert: {
+          categoria: string
+          centro_custo?: string | null
+          codigo?: string
+          created_at?: string
+          created_by?: string | null
+          created_by_nome?: string
+          data_compra?: string
+          desconto?: number
+          descricao: string
+          etapa_id?: string | null
+          forma_pagamento?: string
+          fornecedor_id: string
+          frete?: number
+          id?: string
+          numero_nota?: string | null
+          numero_pedido?: string | null
+          obra_id: string
+          observacoes?: string
+          outros_custos?: number
+          setor: string
+          status?: string
+        }
+        Update: {
+          categoria?: string
+          centro_custo?: string | null
+          codigo?: string
+          created_at?: string
+          created_by?: string | null
+          created_by_nome?: string
+          data_compra?: string
+          desconto?: number
+          descricao?: string
+          etapa_id?: string | null
+          forma_pagamento?: string
+          fornecedor_id?: string
+          frete?: number
+          id?: string
+          numero_nota?: string | null
+          numero_pedido?: string | null
+          obra_id?: string
+          observacoes?: string
+          outros_custos?: number
+          setor?: string
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "compras_etapa_id_fkey"
+            columns: ["etapa_id"]
+            isOneToOne: false
+            referencedRelation: "etapas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "compras_fornecedor_id_fkey"
+            columns: ["fornecedor_id"]
+            isOneToOne: false
+            referencedRelation: "fornecedores"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "compras_obra_id_fkey"
+            columns: ["obra_id"]
+            isOneToOne: false
+            referencedRelation: "obras"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       disciplinas_config: {
         Row: {
           ativo: boolean
@@ -577,6 +798,33 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      fornecedores: {
+        Row: {
+          cnpj: string
+          created_at: string
+          email: string
+          id: string
+          nome: string
+          telefone: string
+        }
+        Insert: {
+          cnpj?: string
+          created_at?: string
+          email?: string
+          id?: string
+          nome: string
+          telefone?: string
+        }
+        Update: {
+          cnpj?: string
+          created_at?: string
+          email?: string
+          id?: string
+          nome?: string
+          telefone?: string
+        }
+        Relationships: []
       }
       modelo_elementos: {
         Row: {
@@ -767,6 +1015,79 @@ export type Database = {
             columns: ["versao_id"]
             isOneToOne: false
             referencedRelation: "analise_versoes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      notas_fiscais: {
+        Row: {
+          arquivo_nome: string
+          arquivo_path: string | null
+          categoria: string
+          compra_id: string | null
+          created_at: string
+          created_by: string | null
+          data_emissao: string
+          fornecedor_id: string
+          id: string
+          numero: string
+          obra_id: string
+          setor: string
+          status: string
+          valor: number
+        }
+        Insert: {
+          arquivo_nome?: string
+          arquivo_path?: string | null
+          categoria: string
+          compra_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          data_emissao?: string
+          fornecedor_id: string
+          id?: string
+          numero: string
+          obra_id: string
+          setor: string
+          status?: string
+          valor: number
+        }
+        Update: {
+          arquivo_nome?: string
+          arquivo_path?: string | null
+          categoria?: string
+          compra_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          data_emissao?: string
+          fornecedor_id?: string
+          id?: string
+          numero?: string
+          obra_id?: string
+          setor?: string
+          status?: string
+          valor?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "notas_fiscais_compra_id_fkey"
+            columns: ["compra_id"]
+            isOneToOne: false
+            referencedRelation: "compras"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "notas_fiscais_fornecedor_id_fkey"
+            columns: ["fornecedor_id"]
+            isOneToOne: false
+            referencedRelation: "fornecedores"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "notas_fiscais_obra_id_fkey"
+            columns: ["obra_id"]
+            isOneToOne: false
+            referencedRelation: "obras"
             referencedColumns: ["id"]
           },
         ]
