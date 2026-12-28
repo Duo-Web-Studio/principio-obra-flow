@@ -15,7 +15,7 @@ export async function gerarObjeto<T>(
   schema: z.ZodType<T>,
   system: string,
   prompt: string,
-  opts?: { imagemUrl?: string | undefined; uso?: Uso; esforco?: "low" | "medium"; rapido?: boolean; maxTokens?: number },
+  opts?: { imagemUrl?: string | undefined; imagemUrls?: string[]; uso?: Uso; esforco?: "low" | "medium"; rapido?: boolean; maxTokens?: number },
 ): Promise<T | null> {
   const apiKey = process.env["OPENAI_API_KEY"];
   if (!apiKey) throw new Error("OPENAI_API_KEY não configurada");
@@ -41,10 +41,11 @@ export async function gerarObjeto<T>(
   // Resposta completa de uma vez (sem streaming): evita remontar o JSON parcial a cada pedaço,
   // o que estourava o limite de CPU do servidor em pranchas densas.
   try {
-    const result = opts?.imagemUrl
+    const imagens = [...(opts?.imagemUrl ? [opts.imagemUrl] : []), ...(opts?.imagemUrls ?? [])];
+    const result = imagens.length
       ? await generateText({
           ...common,
-          messages: [{ role: "user", content: [{ type: "text", text: prompt }, { type: "image", image: new URL(opts.imagemUrl) }] }],
+          messages: [{ role: "user", content: [{ type: "text", text: prompt }, ...imagens.map((u) => ({ type: "image" as const, image: new URL(u) }))] }],
         })
       : await generateText({ ...common, prompt });
     if (opts?.uso) opts.uso.tokens += result.usage.totalTokens ?? 0;

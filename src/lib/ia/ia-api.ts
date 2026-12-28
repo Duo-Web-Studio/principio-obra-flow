@@ -1,7 +1,8 @@
 import { queryOptions } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import type { Json, Tables } from "@/integrations/supabase/types";
-import { extrairPaginasPdf } from "./pdf-text";
+import { extrairPaginasPdf, type RecorteExtraido } from "./pdf-text";
+import { caminhoRecortes, type Recorte } from "./recortes";
 
 export type Analise = Tables<"analises"> & { obras: { nome: string } | null };
 export type Versao = Tables<"analise_versoes">;
@@ -71,6 +72,55 @@ export const paginasQuery = (analiseId: string) =>
 
 const baseNome = (n: string) => n.replace(/\.[^.]+$/, "").toLowerCase();
 
+
+/** Envia os recortes ampliados de uma prancha grande e o índice (posição + texto de cada recorte). */
+async function enviarRecortes(imagemPath: string, recortes: RecorteExtraido[]) {
+  if (!recortes.length) return;
+  const base = imagemPath.replace(/\.jpg$/, "");
+  const indice: Recorte[] = [];
+  for (const [i, r] of recortes.entries()) {
+    const path = `${base}-r${i + 1}.jpg`;
+    const up = await supabase.storage.from("projetos").upload(path, r.blob, { contentType: "image/jpeg", upsert: true });
+    if (!up.error) indice.push({ path, x: r.x, y: r.y, w: r.w, h: r.h, texto: r.texto });
+  }
+  if (indice.length) {
+    await supabase.storage.from("projetos").upload(caminhoRecortes(imagemPath), new Blob([JSON.stringify(indice)], { type: "application/json" }), { contentType: "application/json", upsert: true });
+  }
+}
+
+/**
+ * Gera os recortes ampliados das pranchas de uma análise já enviada, a partir dos PDFs guardados
+ * (páginas que já têm recortes são puladas). Roda no navegador.
+ */
+export async function gerarRecortesAnalise(analiseId: string, onProgresso?: (msg: string) => void) {
+  const docs = ok(await supabase.from("analise_documentos").select("id, nome, caminho").eq("analise_id", analiseId).is("substituido_por", null));
+  let gerados = 0;
+  for (const d of docs) {
+    const pags = ok(await supabase.from("analise_paginas").select("numero, imagem_path").eq("documento_id", d.id));
+    const pendentes: { numero: number; imagem_path: string }[] = [];
+    for (const p of pags) {
+      if (!p.imagem_path) continue;
+      const pasta = p.imagem_path.slice(0, p.imagem_path.lastIndexOf("/"));
+      const nome = caminhoRecortes(p.imagem_path).slice(pasta.length + 1);
+      const { data } = await supabase.storage.from("projetos").list(pasta, { search: nome });
+      if (!data?.some((o) => o.name === nome)) pendentes.push({ numero: p.numero, imagem_path: p.imagem_path });
+    }
+    if (!pendentes.length || !d.caminho) continue;
+    onProgresso?.(`Baixando ${d.nome}…`);
+    const { data: pdf, error } = await supabase.storage.from("projetos").download(d.caminho);
+    if (error || !pdf) continue;
+    const paginas = await extrairPaginasPdf(pdf, (n, t) => onProgresso?.(`Ampliando ${d.nome} — página ${n}/${t}`), { soRecortes: true });
+    for (const p of pendentes) {
+      const r = paginas.find((x) => x.numero === p.numero)?.recortes ?? [];
+      if (r.length) {
+        await enviarRecortes(p.imagem_path, r);
+        gerados++;
+      }
+    }
+  }
+  return { paginas: gerados };
+}
+
 export type ArquivoEnvio = { file: File; disciplina: string; nomeExibicao?: string; descricao?: string };
 
 /** Envia um PDF e registra cada página (texto + imagem). A leitura é somente por PDF. */
@@ -107,6 +157,10 @@ async function enviarDocumento(analiseId: string, a: ArquivoEnvio, pdfIds: Map<s
       const path = `${analiseId}/paginas/${doc.id}-${p.numero}.jpg`;
       const up = await supabase.storage.from("projetos").upload(path, p.imagem, { contentType: "image/jpeg", upsert: true });
       if (!up.error) imagem_path = path;
+      if (!up.error && p.recortes.length) {
+        onProgresso?.(`Enviando recortes ampliados de ${file.name} — página ${p.numero}/${paginas.length}`);
+        await enviarRecortes(path, p.recortes);
+      }
     }
     linhas.push({ analise_id: analiseId, documento_id: doc.id, numero: p.numero, texto: p.texto, imagem_path });
   }
@@ -262,6 +316,10 @@ export async function enviarRevisaoDocumento(analiseId: string, documentoId: str
       const path = `${analiseId}/paginas/${documentoId}-${Date.now()}-${p.numero}.jpg`;
       const up = await supabase.storage.from("projetos").upload(path, p.imagem, { contentType: "image/jpeg", upsert: true });
       if (!up.error) imagem_path = path;
+      if (!up.error && p.recortes.length) {
+        onProgresso?.(`Enviando recortes ampliados — página ${p.numero}/${paginas.length}`);
+        await enviarRecortes(path, p.recortes);
+      }
     }
     linhas.push({ analise_id: analiseId, documento_id: documentoId, numero: p.numero, texto: p.texto, imagem_path });
   }

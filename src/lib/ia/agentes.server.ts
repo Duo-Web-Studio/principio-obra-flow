@@ -9,6 +9,7 @@ import type { Db } from "./db.server";
 import { quantidadeComPerdaPrevista } from "./perdas";
 import { separarDuplicados } from "./duplicados";
 import { agruparParaCompra } from "./material-compra";
+import { caminhoRecortes, codigosDe, recortesPara, type Recorte } from "./recortes";
 
 export interface Ctx {
   db: Db;
@@ -54,6 +55,18 @@ async function elementos(ctx: Ctx) {
 
 async function pendencia(ctx: Ctx, agente: string, p: { tipo: string; severidade: string; titulo: string; descricao: string }) {
   await ctx.db.from("analise_pendencias").insert({ versao_id: ctx.versaoId, agente, ...p });
+}
+
+/** Índice de recortes ampliados da página (vazio quando a prancha não tem recortes). */
+async function recortesDaPagina(ctx: Ctx, imagemPath: string): Promise<Recorte[]> {
+  const { data } = await ctx.db.storage.from("projetos").download(caminhoRecortes(imagemPath));
+  if (!data) return [];
+  try {
+    const r = JSON.parse(await data.text()) as Recorte[];
+    return Array.isArray(r) ? r : [];
+  } catch {
+    return [];
+  }
 }
 
 async function urlImagem(ctx: Ctx, path: string | null) {
@@ -770,6 +783,10 @@ async function complementador(ctx: Ctx) {
     await Promise.all(lotes.map(async ({ pagina, itens: lote }) => {
       const { data: pg } = pagina ? await ctx.db.from("analise_paginas").select("numero, texto, imagem_path, documento_id").eq("id", pagina).maybeSingle() : { data: null };
       const ctxModelo = contextoModelo(modelo, linhaModelo, (e) => !!pagina && paginasDe(e.id).has(pagina), 30000);
+      // Prancha grande: recortes ampliados onde aparecem os códigos dos itens (ex.: o corte da sapata S23).
+      const recortes = pg?.imagem_path ? await recortesDaPagina(ctx, pg.imagem_path) : [];
+      const escolhidos = recortesPara(recortes, lote.flatMap((e) => [...codigosDe(e.ref), ...codigosDe(origemDe(e)?.ref ?? "")]), 4);
+      const urlsRecortes = (await Promise.all(escolhidos.map((r) => urlImagem(ctx, r.path)))).filter((u): u is string => !!u);
       const r = await gerarObjeto(
         compSchema,
         `Você é o COMPLEMENTADOR de quantitativos de uma construtora brasileira. Cada item abaixo ficou SEM QUANTIDADE porque o decompositor não achou a medida no elemento de origem. Você recebe a IMAGEM DA PRANCHA de onde esses itens vieram (quando houver) e o texto dela: leia cortes, detalhes, quadros, tabelas e cotas diretamente na imagem. Procure também no MODELO DA OBRA (outras pranchas, notas e elementos relacionados pelo código, ambiente ou pavimento) e nas RESPOSTAS DO USUÁRIO, e calcule.
@@ -780,12 +797,14 @@ async function complementador(ctx: Ctx) {
 - origem_info: "usuario" se usou resposta do usuário, "extraido" se a quantidade estava escrita no projeto, "derivado" se calculou.
 - falta (só quando quantidade = null): UMA pergunta objetiva e genérica ao usuário sobre o dado que falta, reutilizável por outros itens (ex.: "Qual a profundidade de escavação das sapatas?", "Qual a espessura do contrapiso?"). Itens que dependem do mesmo dado devem ter exatamente a mesma pergunta.
 ${REGRAS}`,
-        `${pg ? `PRANCHA DE ORIGEM (página ${pg.numero}) — TEXTO EXTRAÍDO:\n${(pg.texto ?? "").slice(0, 8000) || "(sem texto — leia pela imagem)"}\n\n` : ""}MODELO DA OBRA (ref | elemento | pavimento > ambiente | qtd | atributos; primeiro os da mesma prancha):\n${ctxModelo || "(vazio)"}\n\nRESPOSTAS DO USUÁRIO:\n${respostas || "(nenhuma)"}\n\nITENS SEM QUANTIDADE (ref | item | unidade | etapa | elemento de origem | o que o decompositor disse que falta):\n${lote.map((e) => {
+        `${escolhidos.length ? `IMAGENS: ${escolhidos.length} recorte(s) AMPLIADO(S) da prancha de origem, onde aparecem os códigos destes itens — leia neles as cotas, cortes e quadros.\n\n` : ""}${pg ? `PRANCHA DE ORIGEM (página ${pg.numero}) — TEXTO EXTRAÍDO:\n${(pg.texto ?? "").slice(0, 8000) || "(sem texto — leia pela imagem)"}\n\n` : ""}MODELO DA OBRA (ref | elemento | pavimento > ambiente | qtd | atributos; primeiro os da mesma prancha):\n${ctxModelo || "(vazio)"}\n\nRESPOSTAS DO USUÁRIO:\n${respostas || "(nenhuma)"}\n\nITENS SEM QUANTIDADE (ref | item | unidade | etapa | elemento de origem | o que o decompositor disse que falta):\n${lote.map((e) => {
           const o = origemDe(e);
           const mem = e.memoria_calculo as MemoriaCalculo | null;
           return `${e.ref} | ${e.nome} | ${e.unidade} | ${e.etapa} | ${o ? `${o.ref} ${o.nome} (${atrTexto(o.atributos)})` : "-"} | ${mem?.formula ?? ""}`;
         }).join("\n")}`,
-        { uso: ctx.uso, esforco: "medium", maxTokens: 16000, imagemUrl: await urlImagem(ctx, pg?.imagem_path ?? null) },
+        urlsRecortes.length
+          ? { uso: ctx.uso, esforco: "medium", maxTokens: 16000, imagemUrls: urlsRecortes }
+          : { uso: ctx.uso, esforco: "medium", maxTokens: 16000, imagemUrl: await urlImagem(ctx, pg?.imagem_path ?? null) },
       );
       const naLote = new Map(lote.map((e) => [e.ref, e]));
       for (const it of r?.itens ?? []) {

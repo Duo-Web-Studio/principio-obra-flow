@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { AlertTriangle, ArrowLeft, Check, CheckCircle2, CircleDashed, ExternalLink, Loader2, Pencil, Plus, RefreshCw, Send, X, XCircle } from "lucide-react";
+import { AlertTriangle, ArrowLeft, Check, CheckCircle2, CircleDashed, ExternalLink, FolderInput, Loader2, Pencil, Plus, RefreshCw, Send, X, XCircle, ZoomIn } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { SectionTitle } from "@/components/shared/Reveal";
@@ -11,12 +11,13 @@ import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Checkbox } from "@/components/ui/checkbox";
 import { ConfidenceBadge } from "@/components/analise/ConfidenceBadge";
 import { EditarElemento } from "@/components/analise/EditarElemento";
 import { CompararVersoes, NovaRevisaoButton, ObraIntegrada, Quantitativos } from "@/components/analise/IntegracaoObra";
 import { AGENTES, agenteById, coordenadorDe, disciplinaNome, ORIGEM_INFO, STATUS_PAGINA, type AgenteId } from "@/lib/ia/agentes";
 import {
-  adicionarDocumentos, analiseQuery, atualizarDocumento, configDocumentalQuery, paginasQuery, aprovarConfiaveis, editarPendencia, removerElemento, responderPendencia, restaurarElemento, revisarElemento, tentarNovamente, urlDocumento, versaoQuery,
+  adicionarDocumentos, analiseQuery, gerarRecortesAnalise, atualizarDocumento, configDocumentalQuery, paginasQuery, aprovarConfiaveis, editarPendencia, removerElemento, responderPendencia, restaurarElemento, revisarElemento, tentarNovamente, urlDocumento, versaoQuery,
   type Documento, type Elemento, type Pagina, type Pendencia, type Tarefa,
 } from "@/lib/ia/ia-api";
 import { executarPasso, iniciarVersao, pausarAnalise, retentarPaginas } from "@/lib/ia/orquestrador.functions";
@@ -560,6 +561,35 @@ function Documentos({ documentos, analiseId, bloqueado, onRevisao }: { documento
   const [adicionando, setAdicionando] = useState(false);
   const [novos, setNovos] = useState<ArquivoLocal[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
+  const [sel, setSel] = useState<Set<string>>(new Set());
+  const [mover, setMover] = useState<string | null>(null);
+  const marcar = (id: string) => setSel((x) => { const n = new Set(x); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  /** Move vários documentos de disciplina numa só nova versão (uma por documento gastava leitura e tempo à toa). */
+  const moverSelecionados = async () => {
+    if (!mover) return;
+    const alvo = documentos.filter((d) => sel.has(d.id) && d.disciplina !== mover);
+    setBusy("Movendo…");
+    try {
+      for (const d of alvo) await atualizarDocumento(d, { disciplina: mover });
+      const coords = [...new Set([...alvo.map((d) => coordenadorDe(d.disciplina)), coordenadorDe(mover)].filter(Boolean))] as AgenteId[];
+      if (alvo.length && coords.length) {
+        await iniciar({ data: { analiseId, reprocessar: coords, preservarLeitura: true, motivo: `${alvo.length} documento(s) movido(s) para ${disciplinaNome(mover)}` } });
+        onRevisao();
+      }
+      await qc.invalidateQueries({ queryKey: ["ia"] });
+      toast.success(alvo.length ? `${alvo.length} documento(s) movido(s). As disciplinas afetadas serão atualizadas numa única versão.` : "Nada a mover: já estavam nessa disciplina.");
+      setSel(new Set()); setMover(null);
+    } catch (e) { toast.error(e instanceof Error ? e.message : "Não foi possível mover."); }
+    setBusy(null);
+  };
+  const ampliar = async () => {
+    setBusy("Preparando…");
+    try {
+      const r = await gerarRecortesAnalise(analiseId, setBusy);
+      toast.success(r.paginas ? `Recortes ampliados gerados para ${r.paginas} prancha(s). Reprocesse o Complementador de medidas para usá-los.` : "Todas as pranchas grandes já têm recortes ampliados.");
+    } catch (e) { toast.error(e instanceof Error ? e.message : "Não foi possível ampliar as pranchas."); }
+    setBusy(null);
+  };
   const abrir = async (d: Documento) => {
     try { window.open(await urlDocumento(d.caminho), "_blank", "noopener"); } catch (e) { toast.error(e instanceof Error ? e.message : "Erro ao abrir"); }
   };
@@ -596,7 +626,10 @@ function Documentos({ documentos, analiseId, bloqueado, onRevisao }: { documento
   };
   return (
     <div className="grid gap-3">
-      <div className="flex justify-end">
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        {busy && !editar && !adicionando && <p className="min-w-0 flex-1 truncate text-xs text-muted-foreground"><Loader2 className="mr-1 inline size-3.5 animate-spin" />{busy}</p>}
+        {sel.size > 0 && <Button variant="outline" className="rounded-xl" disabled={bloqueado || !!busy} onClick={() => setMover("")}><FolderInput className="mr-2 size-4" /> Mover {sel.size} para…</Button>}
+        <Button variant="outline" className="rounded-xl" disabled={!!busy} onClick={ampliar} title="Gera recortes em alta resolução das pranchas grandes (A2 a A0), para a IA ler cotas e cortes pequenos"><ZoomIn className="mr-2 size-4" /> Ampliar pranchas</Button>
         <Button className="rounded-xl" disabled={bloqueado} onClick={() => setAdicionando(true)}><Plus className="mr-2 size-4" /> Adicionar documentos</Button>
       </div>
       {documentos.map((d) => {
@@ -604,6 +637,7 @@ function Documentos({ documentos, analiseId, bloqueado, onRevisao }: { documento
         return (
           <div key={d.id} className="surface min-w-0 p-4">
             <div className="flex flex-wrap items-start gap-3">
+              <Checkbox className="mt-1" checked={sel.has(d.id)} disabled={bloqueado} onCheckedChange={() => marcar(d.id)} aria-label={`Selecionar ${d.nome_exibicao || d.nome}`} />
               <div className="min-w-0 flex-1">
                 <p className="truncate font-medium">{d.nome_exibicao || d.nome}</p>
                 <p className="truncate text-xs text-muted-foreground">{d.nome_exibicao ? `${d.nome} · ` : ""}{disciplinaNome(d.disciplina)} · {d.paginas || "—"} pág.</p>
@@ -654,6 +688,21 @@ function Documentos({ documentos, analiseId, bloqueado, onRevisao }: { documento
             {editar && form.disciplina !== editar.disciplina && <p className="text-xs text-muted-foreground">O arquivo e a leitura das páginas são mantidos; só as disciplinas envolvidas serão atualizadas.</p>}
           </div>
           <DialogFooter><Button className="rounded-xl" disabled={!!busy} onClick={salvar}>{busy ?? "Salvar"}</Button></DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={mover !== null} onOpenChange={(o) => !o && !busy && setMover(null)}>
+        <DialogContent className="rounded-2xl">
+          <DialogHeader><DialogTitle>Mover {sel.size} documento(s)</DialogTitle></DialogHeader>
+          <p className="text-sm text-muted-foreground">Os arquivos e a leitura das páginas são mantidos; as disciplinas envolvidas são atualizadas numa única nova versão.</p>
+          <Select value={mover ?? ""} onValueChange={setMover}>
+            <SelectTrigger className="rounded-xl" aria-label="Nova disciplina"><SelectValue placeholder="Escolha a disciplina" /></SelectTrigger>
+            <SelectContent className="rounded-xl">
+              {config.map((c) => <SelectItem key={c.id} value={c.id} className="rounded-lg">{c.nome}</SelectItem>)}
+              <SelectItem value={OUTROS} className="rounded-lg">Não classificado</SelectItem>
+            </SelectContent>
+          </Select>
+          <DialogFooter><Button className="rounded-xl" disabled={!mover || !!busy} onClick={moverSelecionados}>{busy ?? "Mover"}</Button></DialogFooter>
         </DialogContent>
       </Dialog>
 
