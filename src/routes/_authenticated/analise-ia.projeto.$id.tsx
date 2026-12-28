@@ -145,7 +145,8 @@ function Page() {
             <TabsContent value="pendencias" className="mt-4"><Pendencias pendencias={vd.pendencias} analiseId={id} processando={processando} /></TabsContent>
             <TabsContent value="documentos" className="mt-4"><Documentos documentos={documentos} analiseId={id} bloqueado={processando} onRevisao={() => setVersaoSel(null)} /></TabsContent>
             <TabsContent value="versoes" className="mt-4"><Versoes versoes={versoes} atual={vd.elementos} anterior={vdAnt?.elementos} numero={versao.numero} /></TabsContent>
-            <TabsContent value="enviar" className="mt-4">
+            {/* Sempre montado: a obra vinculada se atualiza ao abrir a análise, em qualquer aba. */}
+            <TabsContent value="enviar" forceMount className="mt-4 data-[state=inactive]:hidden">
               <Enviar analiseId={id} obraId={analise.obra_id} versaoId={versao.id} vinculada={analise.vinculada_obra} tarefas={vd.tarefas} elementos={vd.elementos} pendencias={vd.pendencias} limite={limite} pronta={versao.status === "revisao" && versao.id === versoes[0]?.id} />
             </TabsContent>
           </Tabs>
