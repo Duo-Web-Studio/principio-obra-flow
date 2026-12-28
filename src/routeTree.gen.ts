@@ -21,7 +21,6 @@ import { Route as AuthenticatedEtapasRouteImport } from './routes/_authenticated
 import { Route as AuthenticatedMateriaisRouteImport } from './routes/_authenticated/materiais'
 import { Route as AuthenticatedRelatoriosRouteImport } from './routes/_authenticated/relatorios'
 import { Route as AuthenticatedAnaliseIaIndexRouteImport } from './routes/_authenticated/analise-ia.index'
-import { Route as AuthenticatedAnaliseIaAnaliseIdRouteImport } from './routes/_authenticated/analise-ia.$analiseId'
 import { Route as AuthenticatedAnaliseIaNovaRouteImport } from './routes/_authenticated/analise-ia.nova'
 import { Route as AuthenticatedComprasNotasIndexRouteImport } from './routes/_authenticated/compras-notas.index'
 import { Route as AuthenticatedObrasIndexRouteImport } from './routes/_authenticated/obras.index'
@@ -94,12 +93,6 @@ const AuthenticatedAnaliseIaIndexRoute =
   AuthenticatedAnaliseIaIndexRouteImport.update({
     id: '/analise-ia/',
     path: '/analise-ia/',
-    getParentRoute: () => AuthenticatedRouteRoute,
-  } as any)
-const AuthenticatedAnaliseIaAnaliseIdRoute =
-  AuthenticatedAnaliseIaAnaliseIdRouteImport.update({
-    id: '/analise-ia/$analiseId',
-    path: '/analise-ia/$analiseId',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedAnaliseIaNovaRoute =
@@ -177,7 +170,6 @@ export interface FileRoutesByFullPath {
   '/etapas': typeof AuthenticatedEtapasRoute
   '/materiais': typeof AuthenticatedMateriaisRoute
   '/relatorios': typeof AuthenticatedRelatoriosRoute
-  '/analise-ia/$analiseId': typeof AuthenticatedAnaliseIaAnaliseIdRoute
   '/analise-ia/nova': typeof AuthenticatedAnaliseIaNovaRoute
   '/obras/$id': typeof AuthenticatedObrasIdRoute
   '/analise-ia/': typeof AuthenticatedAnaliseIaIndexRoute
@@ -202,7 +194,6 @@ export interface FileRoutesByTo {
   '/materiais': typeof AuthenticatedMateriaisRoute
   '/relatorios': typeof AuthenticatedRelatoriosRoute
   '/': typeof AuthenticatedIndexRoute
-  '/analise-ia/$analiseId': typeof AuthenticatedAnaliseIaAnaliseIdRoute
   '/analise-ia/nova': typeof AuthenticatedAnaliseIaNovaRoute
   '/obras/$id': typeof AuthenticatedObrasIdRoute
   '/analise-ia': typeof AuthenticatedAnaliseIaIndexRoute
@@ -229,7 +220,6 @@ export interface FileRoutesById {
   '/_authenticated/materiais': typeof AuthenticatedMateriaisRoute
   '/_authenticated/relatorios': typeof AuthenticatedRelatoriosRoute
   '/_authenticated/': typeof AuthenticatedIndexRoute
-  '/_authenticated/analise-ia/$analiseId': typeof AuthenticatedAnaliseIaAnaliseIdRoute
   '/_authenticated/analise-ia/nova': typeof AuthenticatedAnaliseIaNovaRoute
   '/_authenticated/obras/$id': typeof AuthenticatedObrasIdRoute
   '/_authenticated/analise-ia/': typeof AuthenticatedAnaliseIaIndexRoute
@@ -256,7 +246,6 @@ export interface FileRouteTypes {
     | '/etapas'
     | '/materiais'
     | '/relatorios'
-    | '/analise-ia/$analiseId'
     | '/analise-ia/nova'
     | '/obras/$id'
     | '/analise-ia/'
@@ -281,7 +270,6 @@ export interface FileRouteTypes {
     | '/materiais'
     | '/relatorios'
     | '/'
-    | '/analise-ia/$analiseId'
     | '/analise-ia/nova'
     | '/obras/$id'
     | '/analise-ia'
@@ -307,7 +295,6 @@ export interface FileRouteTypes {
     | '/_authenticated/materiais'
     | '/_authenticated/relatorios'
     | '/_authenticated/'
-    | '/_authenticated/analise-ia/$analiseId'
     | '/_authenticated/analise-ia/nova'
     | '/_authenticated/obras/$id'
     | '/_authenticated/analise-ia/'
@@ -415,13 +402,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAnaliseIaIndexRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/_authenticated/analise-ia/$analiseId': {
-      id: '/_authenticated/analise-ia/$analiseId'
-      path: '/analise-ia/$analiseId'
-      fullPath: '/analise-ia/$analiseId'
-      preLoaderRoute: typeof AuthenticatedAnaliseIaAnaliseIdRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
     '/_authenticated/analise-ia/nova': {
       id: '/_authenticated/analise-ia/nova'
       path: '/analise-ia/nova'
@@ -511,7 +491,6 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedMateriaisRoute: typeof AuthenticatedMateriaisRoute
   AuthenticatedRelatoriosRoute: typeof AuthenticatedRelatoriosRoute
   AuthenticatedIndexRoute: typeof AuthenticatedIndexRoute
-  AuthenticatedAnaliseIaAnaliseIdRoute: typeof AuthenticatedAnaliseIaAnaliseIdRoute
   AuthenticatedAnaliseIaNovaRoute: typeof AuthenticatedAnaliseIaNovaRoute
   AuthenticatedObrasIdRoute: typeof AuthenticatedObrasIdRoute
   AuthenticatedAnaliseIaIndexRoute: typeof AuthenticatedAnaliseIaIndexRoute
@@ -534,7 +513,6 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedMateriaisRoute: AuthenticatedMateriaisRoute,
   AuthenticatedRelatoriosRoute: AuthenticatedRelatoriosRoute,
   AuthenticatedIndexRoute: AuthenticatedIndexRoute,
-  AuthenticatedAnaliseIaAnaliseIdRoute: AuthenticatedAnaliseIaAnaliseIdRoute,
   AuthenticatedAnaliseIaNovaRoute: AuthenticatedAnaliseIaNovaRoute,
   AuthenticatedObrasIdRoute: AuthenticatedObrasIdRoute,
   AuthenticatedAnaliseIaIndexRoute: AuthenticatedAnaliseIaIndexRoute,

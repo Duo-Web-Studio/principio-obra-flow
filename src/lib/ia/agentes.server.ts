@@ -8,6 +8,7 @@ import { decidirDisciplina, NAO_CLASSIFICADO, unirAssuntos, type PerfilDocumento
 import type { Db } from "./db.server";
 import { quantidadeComPerdaPrevista } from "./perdas";
 import { separarDuplicados } from "./duplicados";
+import { agruparParaCompra } from "./material-compra";
 
 export interface Ctx {
   db: Db;
@@ -857,7 +858,28 @@ async function quantitativos(ctx: Ctx) {
     }
     return [...m.values()];
   };
-  const materiais = agrupar("material");
+  // Material de compra: posições do mesmo aço (N1, N2, barras…) viram um item em kg; quadro resumo prevalece.
+  const { agrupados, soltos } = agruparParaCompra(agrupar("material"));
+  const materiais: Linha[] = [
+    ...soltos,
+    ...agrupados.map((g) => ({
+      nome: g.nome,
+      unidade: g.unidade,
+      etapa: g.usados[0]?.item.etapa ?? "",
+      quantidade: g.quantidade,
+      elementos: g.usados.flatMap((u) => u.item.elementos),
+      memoria: g.usados.flatMap((u) => u.item.memoria.map((m) => ({ ...m, formula: [m.formula, u.conversao && `${u.item.nome}: ${u.conversao}`].filter(Boolean).join(" · ") }))).slice(0, 30),
+    })),
+  ];
+  const ignorados = agrupados.filter((g) => g.ignorados.length);
+  if (ignorados.length) {
+    await pendencia(ctx, "quantitativos", {
+      tipo: "inconsistencia",
+      severidade: "media",
+      titulo: "Aço: quadro resumo usado no lugar das posições detalhadas",
+      descricao: `Para não contar o mesmo aço duas vezes, valeu o total do quadro resumo e as posições abaixo ficaram de fora. Confira se o quadro cobre todas elas:\n${ignorados.map((g) => `• ${g.nome}: ${g.ignorados.map((i) => `${i.nome} (${i.quantidade} ${i.unidade})`).join("; ")}`).join("\n")}`,
+    });
+  }
   const servicos = agrupar("servico");
   if (naoIdentificados.length) {
     await pendencia(ctx, "quantitativos", {
@@ -942,7 +964,11 @@ async function auditor(ctx: Ctx) {
   const els = await elementos(ctx);
   const fontes = await fontesDe(ctx, els.map((e) => e.id));
   let ajustados = 0;
+  // Elementos de agentes reaproveitados já foram auditados na versão anterior, e editados à mão foram revistos
+  // por uma pessoa: descontar de novo derrubaria a confiança a cada reprocessamento.
+  const reaproveitados = new Set(Object.entries(ctx.saidas).filter(([, s]) => (s as { reaproveitado?: boolean } | null)?.reaproveitado).map(([a]) => a));
   for (const e of els) {
+    if (e.editado_manual || e.agente === "manual" || reaproveitados.has(e.agente)) continue;
     let c = e.confianca;
     if (!fontes.has(e.id) && !e.memoria_calculo) c -= 20;
     if (!e.unidade && e.quantidade != null) c -= 10;

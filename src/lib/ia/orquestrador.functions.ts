@@ -34,7 +34,7 @@ export const iniciarVersao = createServerFn({ method: "POST" })
       if (reaproveitar) {
         const { data: t } = await db.from("agente_tarefas").select("status, saida").eq("versao_id", anterior!).eq("agente", a.id).maybeSingle();
         if (t && (t.status === "concluido" || t.status === "ignorado")) {
-          await db.from("agente_tarefas").insert({ versao_id: versao.id, agente: a.id, depende_de: a.dependsOn, status: t.status, saida: t.saida, iniciado_em: new Date().toISOString(), finalizado_em: new Date().toISOString() });
+          await db.from("agente_tarefas").insert({ versao_id: versao.id, agente: a.id, depende_de: a.dependsOn, status: t.status, saida: { ...((t.saida ?? {}) as Record<string, unknown>), reaproveitado: true }, iniciado_em: new Date().toISOString(), finalizado_em: new Date().toISOString() });
           await copiarDoAgente(db, anterior!, versao.id, a.id, false, mapa);
           continue;
         }
