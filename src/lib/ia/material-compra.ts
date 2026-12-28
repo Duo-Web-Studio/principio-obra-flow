@@ -17,11 +17,23 @@ export type MaterialCompra = {
 
 const fmt = (n: number) => String(Math.round(n * 1000) / 1000).replace(".", ",");
 
+const normalizar = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+const ehAco = (n: string) => /\baco\b|\bca-?\s?[56]0\b|\b[56]0\s?[ab]\b/.test(n);
+const bitolaDe = (n: string) => n.match(/[øφ⌀]\s*(\d+(?:[.,]\d+)?)\s*(?:mm)?/) ?? n.match(/\b(\d+(?:[.,]\d+)?)\s*mm\b/);
+
+/** Total de aço em massa sem bitola (ex.: "Aço 50A — total da folha 07", kg): a classe, ou null se não for isso. */
+export function totalAcoSemBitola(nome: string, unidade: string): "CA-50" | "CA-60" | null {
+  const n = normalizar(nome);
+  const u = unidade.trim().toLowerCase();
+  if (!ehAco(n) || bitolaDe(n) || (u !== "kg" && u !== "kgf")) return null;
+  return /\bca-?\s?60\b|\b60\s?b\b/.test(n) ? "CA-60" : "CA-50";
+}
+
 /** Converte o item para o material que se compra; null quando não é um material que esta regra conhece. */
 export function materialDeCompra(nome: string, unidade: string, quantidade: number): MaterialCompra | null {
-  const n = nome.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-  if (!/\baco\b|\bca-?\s?[56]0\b|\b[56]0\s?[ab]\b/.test(n)) return null;
-  const b = n.match(/[øφ⌀]\s*(\d+(?:[.,]\d+)?)\s*(?:mm)?/) ?? n.match(/\b(\d+(?:[.,]\d+)?)\s*mm\b/);
+  const n = normalizar(nome);
+  if (!ehAco(n)) return null;
+  const b = bitolaDe(n);
   if (!b) return null;
   const bitola = String(Number(b[1]!.replace(",", ".")));
   const ca60 = /\bca-?\s?60\b|\b60\s?b\b/.test(n);
@@ -45,7 +57,13 @@ type Item = { nome: string; unidade: string; quantidade: number };
 export function agruparParaCompra<T extends Item>(itens: T[]) {
   const grupos = new Map<string, { compra: MaterialCompra; itens: { item: T; compra: MaterialCompra }[] }>();
   const soltos: T[] = [];
+  const totais: { item: T; classe: "CA-50" | "CA-60" }[] = [];
   for (const item of itens) {
+    const classe = totalAcoSemBitola(item.nome, item.unidade);
+    if (classe) {
+      totais.push({ item, classe });
+      continue;
+    }
     const c = materialDeCompra(item.nome, item.unidade, item.quantidade);
     if (!c) {
       soltos.push(item);
@@ -68,5 +86,23 @@ export function agruparParaCompra<T extends Item>(itens: T[]) {
       ignorados,
     };
   });
+  // Total de folha sem bitola: se o mesmo aço já está detalhado por bitola, é o mesmo aço contado de novo e sai
+  // (fica em `ignorados` do primeiro grupo da classe); sem detalhamento, vira um item "bitolas não detalhadas".
+  for (const classe of ["CA-50", "CA-60"] as const) {
+    const t = totais.filter((x) => x.classe === classe);
+    if (!t.length) continue;
+    const doGrupo = agrupados.find((g) => g.nome.startsWith(`Aço ${classe} `));
+    if (doGrupo) {
+      doGrupo.ignorados.push(...t.map((x) => x.item));
+      continue;
+    }
+    agrupados.push({
+      nome: `Aço ${classe} — bitolas não detalhadas`,
+      unidade: "kg",
+      quantidade: Math.round(t.reduce((s, x) => s + x.item.quantidade, 0) * 1000) / 1000,
+      usados: t.map((x) => ({ item: x.item, quantidade: x.item.quantidade, conversao: "" })),
+      ignorados: [],
+    });
+  }
   return { agrupados, soltos };
 }

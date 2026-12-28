@@ -39,4 +39,21 @@ describe("agruparParaCompra", () => {
     expect(agrupados[0]?.quantidade).toBe(963);
     expect(agrupados[0]?.ignorados.map((i) => i.nome)).toEqual(["Aço 50A Ø12,5 mm — N1"]);
   });
+  it("total de folha sem bitola não soma de novo quando o aço já está por bitola", () => {
+    const { agrupados, soltos } = agruparParaCompra([
+      { nome: "Aço 50A Ø10 mm — soma dos resumos", unidade: "m", quantidade: 100 },
+      { nome: "Aço 50A para armaduras de sapatas — folha 07", unidade: "kg", quantidade: 1412 },
+    ]);
+    expect(soltos).toEqual([]);
+    expect(agrupados).toHaveLength(1);
+    expect(agrupados[0]?.quantidade).toBe(61.7);
+    expect(agrupados[0]?.ignorados.map((i) => i.nome)).toEqual(["Aço 50A para armaduras de sapatas — folha 07"]);
+  });
+  it("sem detalhamento por bitola, o total vira item próprio", () => {
+    const { agrupados } = agruparParaCompra([
+      { nome: "Aço 50A — total da folha 07", unidade: "kgf", quantidade: 1412 },
+      { nome: "Aço 50A — total da folha 08", unidade: "kg", quantidade: 641 },
+    ]);
+    expect(agrupados).toEqual([expect.objectContaining({ nome: "Aço CA-50 — bitolas não detalhadas", unidade: "kg", quantidade: 2053 })]);
+  });
 });
