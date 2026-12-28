@@ -1,4 +1,4 @@
-import { agenteById, type AgenteId } from "./agentes";
+import { AGENTES, agenteById, type AgenteId } from "./agentes";
 import type { Db } from "./db.server";
 import type { Database } from "@/integrations/supabase/types";
 
@@ -19,6 +19,9 @@ export async function executarPassoVersao(db: Db, versaoId: string) {
   if (versao.status !== "processando") return { fim: false, parado: true, executadas: [] as string[] };
   const { data: tarefas } = await db.from("agente_tarefas").select("*").eq("versao_id", versaoId);
   const lista = tarefas ?? [];
+  // Versão ainda sendo criada (as tarefas entram uma a uma): sem esta espera, um passo nesse intervalo
+  // via "nada pendente" e encerrava a versão vazia.
+  if (lista.length < AGENTES.length) return { fim: false, executadas: [] as string[] };
   const ok = (s: string) => s === "concluido" || s === "ignorado";
   const status = new Map<string, string>(lista.map((t) => [t.agente, t.status]));
   const saidas: Record<string, unknown> = Object.fromEntries(lista.filter((t) => ok(t.status)).map((t) => [t.agente, t.saida]));
