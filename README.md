@@ -1292,7 +1292,25 @@ Por padrão, o build gera um servidor Node em `.output/` (preset `node-server` d
 
 O servidor escuta em `PORT` (padrão 3000) e `HOST`. Os arquivos de `/assets/*` já saem com cache longo (`immutable`).
 
-**Vercel, Netlify ou Cloudflare:** o destino é detectado sozinho no build da plataforma. Para forçar outro destino, defina `NITRO_PRESET` (por exemplo `vercel`, `netlify` ou `cloudflare-module`) no ambiente de build.
+**Cloudflare Workers (hospedagem escolhida):**
+
+- **Plano:** Workers Paid (US$ 5/mês). O plano grátis limita cada pedido a 10 ms de CPU, pouco para montar as páginas; o pago dá 30 s de CPU por pedido. Esperar a resposta da IA não conta como CPU.
+- **Criar:** no painel da Cloudflare, Workers & Pages → Create → Import a repository → `Duo-Web-Studio/principio-obra-flow`, na branch que vai para o ar.
+
+| Campo | Valor |
+|---|---|
+| Build command | `bun run build:cloudflare` |
+| Deploy command | `npx wrangler@4 deploy` |
+| Diretório raiz | `/` |
+| Variáveis de build | `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` |
+| Variáveis do Worker (texto) | `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `OPENAI_MODELO_AVANCADO`, `OPENAI_MODELO_RAPIDO` |
+| Segredos do Worker (Encrypt) | `SUPABASE_SERVICE_ROLE_KEY`, `IA_PROCESSAR_SECRET`, `OPENAI_API_KEY` |
+
+O build gera `.output/server/wrangler.json` (Worker `principio-obra-flow`, `nodejs_compat`), e `wrangler deploy` o encontra sozinho.
+Para testar o mesmo build no Mac: `bun run build:cloudflare`, crie `.output/server/.dev.vars` com as variáveis acima (formato `CHAVE=valor`, fora do Git) e rode `npx wrangler@4 dev` dentro de `.output/server`.
+O agendador da IA ([0002_agendador_ia.sql](db/banco-novo/0002_agendador_ia.sql)) chama a rota com prazo de 10 min, porque um Worker é cancelado se quem chamou desistir no meio de um passo da IA.
+
+**Vercel ou Netlify:** o destino é detectado sozinho no build da plataforma. Para forçar outro destino, defina `NITRO_PRESET` (por exemplo `vercel` ou `netlify`) no ambiente de build.
 
 **Variáveis na hospedagem** (valores do Supabase novo, em Project Settings → API Keys; modelo em [.env.example](.env.example)):
 

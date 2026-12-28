@@ -57,7 +57,9 @@ select cron.schedule(
         'Authorization', 'Bearer ' || (select decrypted_secret from vault.decrypted_secrets where name = 'ia_processar_secret')
       ),
       body := '{}'::jsonb,
-      timeout_milliseconds := 110000
+      -- 10 min: um passo da IA pode levar minutos, e na Cloudflare (Workers) o pedido é cancelado se
+      -- quem chamou desistir; com prazo curto a etapa cairia e, após 2 quedas, a análise pausaria.
+      timeout_milliseconds := 600000
     );
   $job$
 );

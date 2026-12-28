@@ -4,7 +4,8 @@
 // dedupe de React/React Query, CSS via lightningcss e servidor de dev na porta 8080.
 //
 // Destino do build (Nitro): por padrão "node-server" → `bun run start` (node .output/server/index.mjs).
-// Para outra hospedagem defina NITRO_PRESET no build (ex.: vercel, netlify, cloudflare-module);
+// Cloudflare Workers: `bun run build:cloudflare` (NITRO_PRESET=cloudflare-module) e `bun run deploy:cloudflare`.
+// Para outra hospedagem defina NITRO_PRESET no build (ex.: vercel, netlify);
 // Vercel/Netlify/Cloudflare Pages também são detectados automaticamente.
 import tailwindcss from "@tailwindcss/vite";
 import { tanstackStart } from "@tanstack/react-start/plugin/vite";
@@ -43,7 +44,15 @@ export default defineConfig(({ command, mode }) => {
       server: { entry: "server" },
     }),
   ];
-  if (command === "build") plugins.push(nitro({ defaultPreset: "node-server" }));
+  if (command === "build") {
+    plugins.push(
+      nitro({
+        defaultPreset: "node-server",
+        // Cloudflare Workers (`bun run build:cloudflare`): nome fixo do Worker no painel.
+        cloudflare: { wrangler: { name: "principio-obra-flow" } },
+      }),
+    );
+  }
   plugins.push(viteReact());
 
   return {
